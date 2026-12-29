@@ -195,6 +195,7 @@ class EquipmentLoan(models.Model):
                 for cmd in existing_lines
                 if isinstance(cmd, (list, tuple)) and len(cmd) >= 3 and isinstance(cmd[2], dict)
             }
+            target_branch_id = res.get('branch_id')
             for cmd in extra_cmds:
                 if (
                     isinstance(cmd, (list, tuple))
@@ -204,11 +205,14 @@ class EquipmentLoan(models.Model):
                     and cmd[2].get('item_id')
                     and cmd[2].get('item_id') not in existing_item_ids
                 ):
+                    item = self.env['equipment.item'].browse(cmd[2]['item_id'])
+                    if not item.exists() or (target_branch_id and item.branch_id.id != target_branch_id):
+                        continue
                     existing_lines.append((0, 0, {
-                        'item_id': cmd[2]['item_id'],
+                        'item_id': item.id,
                         'quantity': max(1, int(cmd[2].get('quantity') or 1)),
                     }))
-                    existing_item_ids.add(cmd[2]['item_id'])
+                    existing_item_ids.add(item.id)
             if existing_lines:
                 res['line_ids'] = existing_lines
         return res

@@ -285,8 +285,10 @@ class EquipmentAIService(models.AbstractModel):
             'Bạn trả lời ngắn gọn, chính xác bằng tiếng Việt dựa trên dữ liệu thực tế được cung cấp (KHÔNG bịa đặt thiết bị hay số lượng).\n'
             'Nếu người dùng có phiếu quá hạn hoặc hóa đơn chưa thanh toán, hãy nhắc họ hoàn tất trước khi mượn mới.\n'
             'Nếu người dùng muốn tạo phiếu mượn hoặc đặt thiết bị, hãy điền đối tượng "draft_action" với ID hợp lệ từ danh mục; '
-            'nếu cần nhiều thiết bị, hãy chọn "kit_id" phù hợp nhất (nếu có) VÀ đưa các thiết bị còn thiếu (chưa nằm trong bộ, cùng branch_id, available_qty > 0, allow_single_loan=true) vào "extra_items". '
-            'Nếu không dùng bộ thì đưa tất cả thiết bị cần mượn vào "extra_items". '
+            'mỗi phiếu mượn chỉ thuộc 1 chi nhánh duy nhất. Nếu chi nhánh của người dùng (hoặc chi nhánh được hỏi) KHÔNG có đủ tất cả thiết bị cần mượn, '
+            'hãy thông báo rõ: chi nhánh này hiện thiếu món nào, chỉ có sẵn những thiết bị nào (kèm số lượng khả dụng), và gợi ý chi nhánh khác nếu chi nhánh đó có thiết bị còn thiếu. '
+            'Trong "draft_action", chỉ chọn "kit_id" phù hợp nhất (nếu có) VÀ đưa các thiết bị còn thiếu cùng branch_id đó (available_qty > 0, allow_single_loan=true) vào "extra_items". '
+            'Nếu không dùng bộ thì đưa tất cả thiết bị cùng 1 chi nhánh vào "extra_items". '
             'Nếu chỉ hỏi thông tin thì đặt "draft_action": null.\n'
             'Luôn trả về JSON đúng cấu trúc:\n'
             '{\n'
@@ -320,7 +322,76 @@ class EquipmentAIService(models.AbstractModel):
         result = self._call_gemini(system_prompt, contents, json_mode=True)
         if not isinstance(result, dict):
             return {'reply': str(result), 'draft_action': None}
+        draft = self._sanitize_draft_action(result.get('draft_action'))
         return {
             'reply': result.get('reply') or _('Mình chưa rõ yêu cầu, bạn nói rõ hơn giúp mình nhé.'),
-            'draft_action': result.get('draft_action'),
+            'draft_action': draft,
+        }
+
+    @api.model
+    def _sanitize_draft_action(self, draft):
+        """Đảm bảo draft_action từ AI chỉ chứa kit/thiết bị hợp lệ và cùng 1 chi nhánh."""
+        if not isinstance(draft, dict):
+            return None
+
+        Kit = self.env['equipment.kit']
+        Item = self.env['equipment.item']
+        Branch = self.env['equipment.branch']
+
+        kit = False
+        if draft.get('kit_id'):
+            cand_kit = Kit.browse(int(draft['kit_id']))
+            if cand_kit.exists() and cand_kit.active:
+                kit = cand_kit
+
+        branch = False
+        if kit:
+            branch = kit.branch_id
+        elif draft.get('branch_id'):
+            cand_branch = Branch.browse(int(draft['branch_id']))
+            if cand_branch.exists():
+                branch = cand_branch
+
+        raw_extra = []
+        if isinstance(draft.get('extra_items'), list):
+            raw_extra.extend(draft['extra_items'])
+        if draft.get('item_id'):
+            raw_extra.append({'item_id': draft['item_id'], 'quantity': 1})
+
+        kit_item_ids = set(kit.line_ids.mapped('item_id').ids) if kit else set()
+        seen_ids = set()
+        clean_extra = []
+        for entry in raw_extra:
+            if not isinstance(entry, dict) or not entry.get('item_id'):
+                continue
+            try:
+                iid = int(entry['item_id'])
+                qty = max(1, int(entry.get('quantity') or 1))
+            except (TypeError, ValueError):
+                continue
+            if iid in seen_ids or iid in kit_item_ids:
+                continue
+            item = Item.browse(iid)
+            if not item.exists() or not item.active:
+                continue
+            if item.state in ('maintenance', 'retired') or not item.allow_single_loan:
+                continue
+            if not branch:
+                branch = item.branch_id
+            if item.branch_id != branch:
+                continue
+            seen_ids.add(iid)
+            clean_extra.append({'item_id': iid, 'quantity': qty})
+
+        if not kit and not clean_extra:
+            return None
+
+        return {
+            'branch_id': branch.id if branch else False,
+            'kit_id': kit.id if kit else None,
+            'item_id': clean_extra[0]['item_id'] if (not kit and len(clean_extra) == 1) else None,
+            'extra_items': clean_extra,
+            'date_from': draft.get('date_from'),
+            'date_to': draft.get('date_to'),
+            'purpose': draft.get('purpose'),
         }
