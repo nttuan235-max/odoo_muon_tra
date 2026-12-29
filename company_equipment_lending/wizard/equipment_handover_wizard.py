@@ -74,6 +74,7 @@ class EquipmentHandoverWizard(models.TransientModel):
                 % (handover_day, loan.date_from)
             )
 
+        loan._check_borrower_unpaid_bills()
         loan._check_lines_availability()
 
         for wline in self.line_ids:

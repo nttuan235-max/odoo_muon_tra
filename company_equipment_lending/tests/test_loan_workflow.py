@@ -698,3 +698,40 @@ class TestLoanWorkflow(TransactionCase):
         wiz.allow_early_handover = True
         wiz.action_confirm_handover()
         self.assertEqual(loan.state, 'borrowed')
+
+    def test_16_block_loan_when_borrower_has_overdue(self):
+        """Người mượn đang có phiếu quá hạn thì bị chặn gửi duyệt, duyệt và bàn giao phiếu mới."""
+        today = fields.Date.today()
+        loan_old = self.env['equipment.loan'].create({
+            'borrower_id': self.user_borrower.id,
+            'branch_id': self.branch.id,
+            'date_from': today - timedelta(days=5),
+            'date_to': today - timedelta(days=2),
+            'line_ids': [(0, 0, {'item_id': self.laptop.id, 'quantity': 1})],
+        })
+        loan_old.action_submit()
+        loan_old.action_approve()
+        loan_old.sudo().write({'state': 'overdue'})
+
+        other_item = self.env['equipment.item'].create({
+            'name': 'Chuột không dây Test Overdue',
+            'category_id': self.cat_qty.id,
+            'branch_id': self.branch.id,
+            'total_qty': 3,
+        })
+        loan_new = self.env['equipment.loan'].create({
+            'borrower_id': self.user_borrower.id,
+            'branch_id': self.branch.id,
+            'date_from': today + timedelta(days=1),
+            'date_to': today + timedelta(days=2),
+            'line_ids': [(0, 0, {'item_id': other_item.id, 'quantity': 1})],
+        })
+        self.assertTrue(loan_new.has_unpaid_bills)
+        with self.assertRaises(ValidationError):
+            loan_new.action_submit()
+
+        loan_old.sudo().write({'state': 'returned'})
+        self.assertFalse(loan_new.has_unpaid_bills)
+        loan_new.action_submit()
+        loan_new.action_approve()
+        self.assertEqual(loan_new.state, 'approved')

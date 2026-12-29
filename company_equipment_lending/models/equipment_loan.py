@@ -379,7 +379,9 @@ class EquipmentLoan(models.Model):
         if not self.borrower_id:
             return self.env['equipment.incident']
         domain = [
+            '|',
             ('responsible_user_id', '=', self.borrower_id.id),
+            ('loan_id.borrower_id', '=', self.borrower_id.id),
             ('estimated_cost', '>', 0),
             ('payment_status', '!=', 'paid'),
         ]
@@ -387,20 +389,44 @@ class EquipmentLoan(models.Model):
             domain.append(('id', '!=', self.inter_branch_incident_id.id))
         return self.env['equipment.incident'].sudo().search(domain)
 
+    def _get_overdue_loans(self):
+        self.ensure_one()
+        if not self.borrower_id:
+            return self.env['equipment.loan']
+        domain = [
+            ('borrower_id', '=', self.borrower_id.id),
+            ('state', '=', 'overdue'),
+        ]
+        if self.id:
+            domain.append(('id', '!=', self.id))
+        return self.env['equipment.loan'].sudo().search(domain)
+
     @api.depends('borrower_id', 'state')
     def _compute_unpaid_bills(self):
         for loan in self:
             bills = loan._get_unpaid_bills()
-            loan.has_unpaid_bills = bool(bills)
+            overdue_loans = loan._get_overdue_loans()
+            loan.has_unpaid_bills = bool(bills or overdue_loans)
+            parts = []
+            if overdue_loans:
+                parts.append(_('Phiếu quá hạn: %s') % ', '.join(overdue_loans.mapped('name')))
             if bills:
                 total_rem = sum(max(0.0, (b.estimated_cost or 0.0) - (b.paid_amount or 0.0)) for b in bills)
                 names = ', '.join(bills.mapped('name'))
-                loan.unpaid_bills_summary = _('%s (tổng còn phải trả: %s đ)') % (names, f'{total_rem:,.0f}')
-            else:
-                loan.unpaid_bills_summary = False
+                parts.append(_('Hóa đơn chưa thanh toán: %s (tổng còn phải trả: %s đ)') % (names, f'{total_rem:,.0f}'))
+            loan.unpaid_bills_summary = ' | '.join(parts) if parts else False
 
     def _check_borrower_unpaid_bills(self):
         for loan in self:
+            overdue_loans = loan._get_overdue_loans()
+            if overdue_loans:
+                raise ValidationError(
+                    _(
+                        'Người mượn "%s" hiện đang có %s phiếu mượn QUÁ HẠN chưa trả (%s). '
+                        'Vui lòng hoàn trả thiết bị quá hạn trước khi mượn tiếp!'
+                    )
+                    % (loan.borrower_id.name, len(overdue_loans), ', '.join(overdue_loans.mapped('name')))
+                )
             unpaid = loan._get_unpaid_bills()
             if unpaid:
                 total_rem = sum(max(0.0, (b.estimated_cost or 0.0) - (b.paid_amount or 0.0)) for b in unpaid)
@@ -499,6 +525,7 @@ class EquipmentLoan(models.Model):
         self._check_branch_manager_permission()
         if self.state != 'approved':
             raise UserError(_('Chỉ có thể bàn giao cho phiếu đã được duyệt!'))
+        self._check_borrower_unpaid_bills()
         self._check_lines_availability()
         return {
             'name': _('Bàn giao thiết bị'),

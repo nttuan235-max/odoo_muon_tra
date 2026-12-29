@@ -8,6 +8,10 @@ $ErrorActionPreference = "Stop"
 $pythonExe = "C:\Users\Administrator\anaconda3\envs\odoo16\python.exe"
 $odooBin = "C:\Users\Administrator\odoo\odoo-bin"
 $odooConf = "C:\Users\Administrator\odoo\odoo.conf"
+$wkhtmlBin = "C:\Program Files\wkhtmltopdf\bin"
+if ((Test-Path $wkhtmlBin) -and ($env:PATH -notlike "*$wkhtmlBin*")) {
+    $env:PATH = "$wkhtmlBin;$env:PATH"
+}
 
 # Tự động dừng tiến trình Odoo cũ đang giữ port 8069 để luôn nạp code mới nhất
 $oldConns = Get-NetTCPConnection -LocalPort 8069 -State Listen -ErrorAction SilentlyContinue
