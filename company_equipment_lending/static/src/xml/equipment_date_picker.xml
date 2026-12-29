@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="company_equipment_lending.EquipmentDateFilter" owl="1">
+        <div class="o_eq_date_bar ms-2 me-2">
+            <label class="mb-0 small fw-semibold text-secondary text-nowrap">
+                <i class="fa fa-calendar text-primary me-1"/>Xem tồn ngày:
+            </label>
+            <input type="date"
+                   class="form-control form-control-sm o_eq_date_input"
+                   t-att-value="state.checkDate"
+                   t-on-change="onCheckDateChange"/>
+            <button type="button"
+                    class="btn btn-sm btn-light border text-nowrap"
+                    t-on-click="onResetToday">
+                Hôm nay
+            </button>
+            <button type="button"
+                    class="btn btn-sm btn-primary text-nowrap ms-1"
+                    t-on-click="onOpenBookingCalendar">
+                <i class="fa fa-calendar-check-o me-1"/>Lịch đặt thiết bị
+            </button>
+        </div>
+    </t>
+
+    <t t-name="company_equipment_lending.EquipmentKanbanView" t-inherit="web.KanbanView" t-inherit-mode="primary" owl="1">
+        <xpath expr="//Layout" position="inside">
+            <t t-set-slot="control-panel-additional-actions">
+                <t t-call="company_equipment_lending.EquipmentDateFilter"/>
+            </t>
+        </xpath>
+    </t>
+
+    <t t-name="company_equipment_lending.EquipmentListView" t-inherit="web.ListView" t-inherit-mode="primary" owl="1">
+        <xpath expr="//Layout" position="inside">
+            <t t-set-slot="control-panel-additional-actions">
+                <t t-call="company_equipment_lending.EquipmentDateFilter"/>
+            </t>
+        </xpath>
+    </t>
+</templates>

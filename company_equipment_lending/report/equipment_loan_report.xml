@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_equipment_loan" model="ir.actions.report">
+        <field name="name">Biên bản bàn giao / nhận trả thiết bị</field>
+        <field name="model">equipment.loan</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">company_equipment_lending.report_equipment_loan_document</field>
+        <field name="report_file">company_equipment_lending.report_equipment_loan_document</field>
+        <field name="print_report_name">'Bien_ban_%s' % (object.name)</field>
+        <field name="binding_model_id" ref="model_equipment_loan"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_equipment_loan_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2 class="text-center">BIÊN BẢN BÀN GIAO &amp; NHẬN TRẢ THIẾT BỊ</h2>
+                        <p class="text-center">Số phiếu: <strong t-field="o.name"/></p>
+
+                        <table class="table table-sm table-borderless mt-3">
+                            <tr>
+                                <td><strong>Người mượn:</strong> <span t-field="o.borrower_id.name"/></td>
+                                <td><strong>Chi nhánh:</strong> <span t-field="o.branch_id.name"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Ngày mượn dự kiến:</strong> <span t-field="o.date_from"/></td>
+                                <td><strong>Hạn trả dự kiến:</strong> <span t-field="o.date_to"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Ngày bàn giao thực tế:</strong> <span t-field="o.actual_handover_date"/></td>
+                                <td><strong>Ngày nhận trả thực tế:</strong> <span t-field="o.actual_return_date"/></td>
+                            </tr>
+                            <tr>
+                                <td colspan="2"><strong>Mục đích sử dụng:</strong> <span t-field="o.purpose"/></td>
+                            </tr>
+                        </table>
+
+                        <h4 class="mt-4">Danh sách thiết bị</h4>
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>STT</th>
+                                    <th>Mã tài sản</th>
+                                    <th>Tên thiết bị</th>
+                                    <th>Serial</th>
+                                    <th>SL</th>
+                                    <th>Tình trạng lúc giao</th>
+                                    <th>Tình trạng lúc trả</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-set="idx" t-value="0"/>
+                                <tr t-foreach="o.line_ids" t-as="line">
+                                    <t t-set="idx" t-value="idx + 1"/>
+                                    <td><span t-esc="idx"/></td>
+                                    <td><span t-field="line.item_id.code"/></td>
+                                    <td><span t-field="line.item_id.name"/></td>
+                                    <td><span t-field="line.item_id.serial_number"/></td>
+                                    <td><span t-field="line.quantity"/></td>
+                                    <td>
+                                        <span t-field="line.handover_condition"/>
+                                        <t t-if="line.handover_note">
+                                            <br/><small t-field="line.handover_note"/>
+                                        </t>
+                                    </td>
+                                    <td>
+                                        <span t-field="line.return_condition"/>
+                                        <t t-if="line.return_note">
+                                            <br/><small t-field="line.return_note"/>
+                                        </t>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div class="row mt-5">
+                            <div class="col-6 text-center">
+                                <strong>ĐẠI DIỆN BÊN GIAO / NHẬN KHO</strong>
+                                <p class="mt-5">(<span t-field="o.handover_user_id.name"/>)</p>
+                            </div>
+                            <div class="col-6 text-center">
+                                <strong>NGƯỜI MƯỢN THIẾT BỊ</strong>
+                                <p class="mt-5">(<span t-field="o.borrower_id.name"/>)</p>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

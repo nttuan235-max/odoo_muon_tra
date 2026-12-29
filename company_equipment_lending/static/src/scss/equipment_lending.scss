@@ -1,0 +1,765 @@
+// Modern Rounded Card UI for Company Equipment Lending (Odoo 16 CE)
+
+// 1. Nền tổng thể & khung căn giữa gọn gàng (không tràn sát 2 lề)
+.o_eq_form {
+    background-color: #f1f5f9 !important;
+    font-family: "Be Vietnam Pro", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px !important;
+    line-height: 1.5;
+
+    .o_form_statusbar {
+        width: calc(100% - 40px);
+        max-width: 1320px;
+        margin: 12px auto 0 auto !important;
+        border-radius: 14px !important;
+        border: 1px solid #e2e8f0 !important;
+        background: #ffffff !important;
+        padding: 10px 18px !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+
+        .btn {
+            font-size: 14.5px !important;
+            font-weight: 600;
+            padding: 7px 14px !important;
+        }
+
+        .o_statusbar_status .o_arrow_button {
+            font-size: 13.5px !important;
+            font-weight: 600;
+        }
+    }
+
+    .oe_title {
+        label,
+        .o_form_label {
+            font-size: 14px !important;
+            font-weight: 600 !important;
+            color: #64748b !important;
+        }
+
+        h1,
+        h1 .o_field_widget,
+        h1 input {
+            font-size: 26px !important;
+            font-weight: 700 !important;
+            color: #0f172a !important;
+            line-height: 1.3 !important;
+        }
+
+        h4,
+        h4 .o_field_widget {
+            font-size: 16px !important;
+            font-weight: 600 !important;
+            color: #475569 !important;
+        }
+    }
+
+    .o_group {
+        .o_form_label {
+            font-size: 15px !important;
+            font-weight: 600 !important;
+            color: #334155 !important;
+            line-height: 1.5 !important;
+        }
+
+        .o_field_widget,
+        .o_input,
+        input,
+        select,
+        textarea {
+            font-size: 15px !important;
+            color: #0f172a !important;
+            line-height: 1.5 !important;
+        }
+    }
+
+    .nav-tabs .nav-link {
+        font-size: 15px !important;
+        font-weight: 600 !important;
+        padding: 10px 18px !important;
+        color: #475569;
+
+        &.active {
+            color: #0f172a !important;
+        }
+    }
+
+    .o_notebook,
+    .o_notebook .o_notebook_headers,
+    .o_notebook .tab-content,
+    .o_field_x2many,
+    .o_field_one2many {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .o_field_one2many .o_list_renderer,
+    .o_field_x2many .o_list_renderer,
+    .o_list_renderer .table-responsive {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: auto !important;
+        display: block;
+    }
+
+    .o_list_table {
+        table-layout: auto !important;
+        width: 100% !important;
+        margin: 0 !important;
+
+        th {
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            color: #1e293b !important;
+            padding: 8px 10px !important;
+            white-space: normal !important;
+            word-break: normal !important;
+            overflow-wrap: normal !important;
+            vertical-align: middle !important;
+            line-height: 1.35 !important;
+            min-width: 100px;
+
+            &[data-name="item_id"] {
+                min-width: 210px;
+            }
+
+            &.o_list_actions_header,
+            &:last-child {
+                min-width: 40px;
+                width: 40px;
+            }
+
+            > div,
+            span,
+            .o_column_title {
+                white-space: normal !important;
+                word-break: normal !important;
+                overflow-wrap: normal !important;
+                overflow: visible !important;
+                text-overflow: clip !important;
+                line-height: 1.35 !important;
+            }
+        }
+
+        td {
+            font-size: 13.5px !important;
+            color: #0f172a !important;
+            padding: 8px 10px !important;
+            white-space: normal !important;
+            word-break: normal !important;
+            overflow-wrap: break-word;
+            vertical-align: middle !important;
+            line-height: 1.4 !important;
+        }
+    }
+
+    .o_form_sheet_bg {
+        background: transparent !important;
+        padding: 14px 20px !important;
+
+        > .o_form_sheet {
+            max-width: 1320px !important;
+            margin: 0 auto !important;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+        }
+    }
+
+    .oe_chatter {
+        max-width: 1320px !important;
+        margin: 14px auto 24px auto !important;
+        background: #ffffff !important;
+        border-radius: 16px !important;
+        border: 1px solid #e2e8f0 !important;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+        padding: 12px 18px !important;
+    }
+
+    .oe_button_box {
+        float: none !important;
+        width: 100% !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        justify-content: flex-end !important;
+        gap: 6px !important;
+        margin: 0 0 12px 0 !important;
+        box-shadow: none !important;
+
+        .oe_stat_button {
+            border-radius: 10px !important;
+            border: 1px solid #e2e8f0 !important;
+            margin: 0 !important;
+            width: auto !important;
+            min-width: 135px;
+            font-size: 14px !important;
+
+            .o_stat_value {
+                font-size: 18px !important;
+                font-weight: 700 !important;
+            }
+
+            .o_stat_text {
+                font-size: 13px !important;
+            }
+        }
+    }
+
+    // Khi có ribbon góc phải (Bảo trì / Quá hạn / Đã trả...), tự đẩy cụm smart button sang trái để không bị che nút cuối
+    .o_eq_section_card:has(.ribbon:not(.o_invisible_modifier)) .oe_button_box {
+        padding-right: 125px !important;
+    }
+}
+
+// 2. Từng phần tách thành box card bo tròn riêng biệt
+.o_eq_section_card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 18px 22px;
+    margin-bottom: 16px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    height: 100%;
+    overflow: visible;
+}
+
+// Ảnh đại diện thiết bị to rõ, không viền trắng
+.o_eq_form .o_eq_item_avatar {
+    width: 150px !important;
+    height: 150px !important;
+    margin-right: 20px !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+
+    > img {
+        width: 150px !important;
+        height: 150px !important;
+        max-width: 150px !important;
+        max-height: 150px !important;
+        object-fit: contain !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 12px;
+    }
+}
+
+.o_eq_kanban_thumb {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+    background: transparent;
+    border: none;
+    flex-shrink: 0;
+}
+
+.o_eq_section_title {
+    font-size: 15px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #1e293b;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.o_eq_alert_banner {
+    width: calc(100% - 40px);
+    max-width: 1320px;
+    margin: 12px auto 0 auto !important;
+    border-radius: 12px !important;
+    border-width: 1px !important;
+    font-size: 15px !important;
+    padding: 12px 18px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+// 3. Bo tròn các box Báo cáo (Pivot, Graph, Calendar, List) vừa khít không thừa 2 bên
+.o_eq_report_box {
+    display: block !important;
+    margin: 12px 12px 20px 12px !important;
+    width: calc(100% - 24px) !important;
+    max-width: calc(100% - 24px) !important;
+    min-width: 0 !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 16px !important;
+    padding: 12px 14px !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+    max-height: calc(100vh - 225px) !important;
+    font-family: "Be Vietnam Pro", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+    table.o_list_table {
+        table-layout: auto !important;
+        width: max-content !important;
+        min-width: 100% !important;
+
+        thead th {
+            position: relative !important;
+            left: auto !important;
+            right: auto !important;
+            background-color: #f8fafc !important;
+            box-shadow: inset 0 -1px 0 #e2e8f0;
+        }
+
+        th {
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            color: #1e293b !important;
+            padding: 8px 8px !important;
+            white-space: normal !important;
+            word-break: normal !important;
+            overflow-wrap: normal !important;
+            vertical-align: middle !important;
+            line-height: 1.3 !important;
+            min-width: 82px;
+
+            > div,
+            span,
+            .o_column_title {
+                white-space: normal !important;
+                word-break: normal !important;
+                overflow-wrap: normal !important;
+                line-height: 1.3 !important;
+            }
+
+            &.o_list_record_selector,
+            &:last-child {
+                min-width: 36px;
+                width: 36px;
+            }
+        }
+
+        td {
+            font-size: 13px !important;
+            color: #0f172a !important;
+            padding: 8px 8px !important;
+            white-space: normal !important;
+            word-break: normal !important;
+            overflow-wrap: break-word;
+            vertical-align: middle !important;
+            line-height: 1.35 !important;
+            max-width: 240px;
+        }
+
+        .badge {
+            font-size: 12px !important;
+            padding: 4px 8px !important;
+            white-space: nowrap;
+        }
+    }
+}
+
+.o_pivot,
+.o_graph_view .o_graph_renderer {
+    margin: 12px 16px !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 16px !important;
+    padding: 14px 18px !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+    overflow: hidden;
+}
+
+// Thiết kế lại giao diện Calendar (Lịch đặt & mượn thiết bị)
+.o_calendar_view {
+    background: #f8fafc !important;
+    font-family: "Be Vietnam Pro", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+    .o_calendar_container {
+        padding: 12px 16px !important;
+        gap: 14px !important;
+        background: transparent !important;
+    }
+
+    .o_calendar_renderer {
+        background: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 16px !important;
+        padding: 14px 16px !important;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+
+        .fc-col-header-cell {
+            background: #f1f5f9 !important;
+            padding: 8px 0 !important;
+            border-color: #e2e8f0 !important;
+
+            .fc-col-header-cell-cushion {
+                font-size: 12.5px !important;
+                font-weight: 700 !important;
+                text-transform: uppercase;
+                color: #475569 !important;
+                text-decoration: none !important;
+            }
+        }
+
+        .fc-daygrid-day {
+            border-color: #e2e8f0 !important;
+
+            &.fc-day-today {
+                background: #eff6ff !important;
+
+                .fc-daygrid-day-number {
+                    background: #2563eb;
+                    color: #ffffff !important;
+                    border-radius: 999px;
+                    min-width: 24px;
+                    height: 24px;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-weight: 700;
+                }
+            }
+        }
+
+        .fc-daygrid-day-number {
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            color: #334155 !important;
+            padding: 4px 8px !important;
+            text-decoration: none !important;
+        }
+
+        .fc-event,
+        .o_event {
+            border-radius: 8px !important;
+            padding: 3px 8px !important;
+            margin: 2px 3px !important;
+            font-size: 12.5px !important;
+            font-weight: 600 !important;
+            border: none !important;
+            box-shadow: 0 2px 5px rgba(15, 23, 42, 0.08) !important;
+            cursor: pointer;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+
+            &:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14) !important;
+            }
+        }
+    }
+
+    .o_calendar_sidebar_container {
+        background: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 16px !important;
+        padding: 12px 14px !important;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+    }
+}
+
+body.o_eq_readonly_calendar .o_cw_popover {
+    .o_cw_popover_edit,
+    .o_cw_popover_delete,
+    .card-footer {
+        display: none !important;
+    }
+}
+
+.o_cw_popover {
+    border-radius: 14px !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14) !important;
+    overflow: hidden;
+
+    .card-header {
+        font-weight: 700 !important;
+        font-size: 14px !important;
+        padding: 10px 14px !important;
+    }
+
+    .o_cw_popover_fields_secondary {
+        font-size: 13px !important;
+    }
+}
+
+.o_pivot.o_eq_report_box table {
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+// 4. Kanban Cards bo tròn mềm mại, tách rõ khối
+.o_kanban_view {
+    .o_kanban_group {
+        background: #f8fafc;
+        border-radius: 14px;
+        padding: 8px !important;
+        margin-right: 10px;
+    }
+}
+
+.o_eq_kanban_card {
+    border-radius: 16px !important;
+    border: 1px solid #e2e8f0 !important;
+    border-top-width: 4px !important;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05) !important;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+    padding: 16px 18px !important;
+    margin-bottom: 12px !important;
+    background: #ffffff;
+    font-family: "Be Vietnam Pro", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14.5px;
+
+    .small {
+        font-size: 13.5px !important;
+    }
+
+    &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 22px rgba(15, 23, 42, 0.09) !important;
+    }
+
+    &.o_eq_status_available {
+        border-top-color: #16a34a !important;
+    }
+    &.o_eq_status_booked,
+    &.o_eq_status_borrowed {
+        border-top-color: #f59e0b !important;
+    }
+    &.o_eq_status_maintenance,
+    &.o_eq_status_overdue {
+        border-top-color: #dc2626 !important;
+    }
+    &.o_eq_status_retired,
+    &.o_eq_status_cancelled {
+        border-top-color: #94a3b8 !important;
+        opacity: 0.85;
+    }
+    &.o_eq_status_return_requested {
+        border-top-color: #0284c7 !important;
+    }
+    &.o_eq_status_returned {
+        border-top-color: #10b981 !important;
+    }
+}
+
+.o_eq_card_header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.o_eq_card_title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.35;
+}
+
+.o_eq_card_code {
+    font-size: 13px;
+    color: #475569;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.o_eq_chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.o_eq_chip_branch {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+}
+
+.o_eq_chip_category {
+    background-color: #f1f5f9;
+    color: #334155;
+}
+
+.o_eq_chip_success {
+    background-color: #dcfce7;
+    color: #15803d;
+}
+
+.o_eq_chip_warning {
+    background-color: #fef3c7;
+    color: #b45309;
+}
+
+.o_eq_chip_danger {
+    background-color: #fee2e2;
+    color: #b91c1c;
+}
+
+.o_eq_chip_info {
+    background-color: #e0f2fe;
+    color: #0369a1;
+}
+
+.o_eq_card_meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0;
+}
+
+.o_eq_card_footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed #e2e8f0;
+}
+
+// 5. Thanh chọn ngày xem tồn kho
+.o_eq_date_bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 4px 12px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+
+    .o_eq_date_input {
+        width: 142px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        font-size: 13px;
+        padding: 2px 8px;
+    }
+}
+
+.o_eq_quick_btn {
+    border-radius: 8px !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    padding: 5px 14px !important;
+}
+
+// 6. Ngăn cách chi nhánh in đậm trong dropdown chọn thiết bị (Add a line)
+.o_eq_dropdown_branch_header,
+.o_eq_dropdown_branch_header > a {
+    font-weight: 700 !important;
+    font-size: 13px !important;
+    color: #1d4ed8 !important;
+    background-color: #eff6ff !important;
+    border-top: 1px solid #dbeafe;
+    border-bottom: 1px solid #dbeafe;
+    pointer-events: none !important;
+    cursor: default !important;
+}
+
+.o_eq_dropdown_item_option > a {
+    padding-left: 20px !important;
+    font-size: 14px !important;
+}
+
+// 7. Slide panel chuyển đổi giữa "Tình trạng - Tồn kho" và "Chi tiết tài sản"
+.o_eq_slide_wrapper {
+    position: relative;
+    overflow: hidden !important;
+    min-height: 310px;
+
+    .o_eq_slide_front {
+        transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.28s ease;
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    .o_eq_slide_back {
+        position: absolute;
+        inset: 0;
+        padding: 18px 22px;
+        background: #ffffff;
+        z-index: 5;
+        overflow-y: auto;
+        transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.28s ease;
+        transform: translateX(100%);
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    &.o_eq_slid {
+        .o_eq_slide_front {
+            transform: translateX(-25%);
+            opacity: 0.12;
+            pointer-events: none;
+        }
+
+        .o_eq_slide_back {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+    }
+}
+
+.o_eq_slide_toggle_btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    color: #1d4ed8;
+    background-color: #eff6ff;
+    border: 1px solid #bfdbfe;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+
+    &:hover {
+        background-color: #dbeafe;
+        transform: translateY(-1px);
+    }
+}
+
+// 9. Chấm đỏ thông báo trên menu Thanh toán & Đang cho mượn (kể cả khi thu gọn vào nút More)
+.o_main_navbar {
+    .o_menu_sections [data-menu-xmlid="company_equipment_lending.menu_equipment_currently_borrowed"],
+    .o_menu_sections [data-menu-xmlid="company_equipment_lending.menu_equipment_payments"],
+    .o_menu_sections_more > button,
+    .o_menu_sections_more > a {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .o_eq_menu_badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background-color: #ef4444;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+        flex-shrink: 0;
+    }
+}

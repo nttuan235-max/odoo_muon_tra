@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_equipment_lending_root"
+              name="Quản lý Thiết bị Dùng chung"
+              sequence="40"
+              groups="company_equipment_lending.group_equipment_user"/>
+
+    <menuitem id="menu_equipment_loans"
+              name="Phiếu mượn"
+              parent="menu_equipment_lending_root"
+              action="action_equipment_loan"
+              sequence="10"/>
+
+    <menuitem id="menu_equipment_items"
+              name="Thiết bị"
+              parent="menu_equipment_lending_root"
+              action="action_equipment_item"
+              sequence="20"/>
+
+    <menuitem id="menu_equipment_booking_calendar"
+              name="Lịch đặt thiết bị"
+              parent="menu_equipment_lending_root"
+              action="action_equipment_booking_calendar"
+              sequence="22"/>
+
+    <menuitem id="menu_equipment_currently_borrowed"
+              name="Đang cho mượn"
+              parent="menu_equipment_lending_root"
+              action="action_equipment_currently_borrowed"
+              sequence="25"/>
+
+    <menuitem id="menu_equipment_incidents"
+              name="Sự cố / Hỏng hóc"
+              parent="menu_equipment_lending_root"
+              action="action_equipment_incident"
+              sequence="30"/>
+
+    <menuitem id="menu_equipment_payments"
+              name="Thanh toán"
+              parent="menu_equipment_lending_root"
+              action="action_equipment_payment"
+              sequence="35"/>
+
+    <menuitem id="menu_equipment_reports"
+              name="Báo cáo"
+              parent="menu_equipment_lending_root"
+              sequence="50"
+              groups="company_equipment_lending.group_equipment_branch_manager"/>
+
+    <menuitem id="menu_equipment_loan_analytics"
+              name="Phân tích tần suất mượn"
+              parent="menu_equipment_reports"
+              action="action_equipment_loan_analytics"
+              sequence="10"/>
+
+    <menuitem id="menu_equipment_export_excel"
+              name="Xuất báo cáo Excel (.xlsx)"
+              parent="menu_equipment_reports"
+              action="action_equipment_export_report_wizard"
+              sequence="20"/>
+
+    <menuitem id="menu_equipment_config"
+              name="Cấu hình"
+              parent="menu_equipment_lending_root"
+              sequence="90"
+              groups="company_equipment_lending.group_equipment_admin"/>
+
+    <record id="menu_equipment_config" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [ref('company_equipment_lending.group_equipment_admin')])]"/>
+    </record>
+
+    <menuitem id="menu_equipment_branches"
+              name="Chi nhánh"
+              parent="menu_equipment_config"
+              action="action_equipment_branch"
+              sequence="10"/>
+
+    <menuitem id="menu_equipment_categories"
+              name="Loại thiết bị"
+              parent="menu_equipment_config"
+              action="action_equipment_category"
+              sequence="20"/>
+</odoo>

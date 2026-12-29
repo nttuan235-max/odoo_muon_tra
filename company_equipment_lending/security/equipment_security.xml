@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="module_category_equipment_lending" model="ir.module.category">
+        <field name="name">Mượn trả thiết bị</field>
+        <field name="description">Phân quyền quản lý mượn trả thiết bị nội bộ</field>
+        <field name="sequence">50</field>
+    </record>
+
+    <!-- Nhóm Nhân viên (Người mượn) -->
+    <record id="group_equipment_user" model="res.groups">
+        <field name="name">Nhân viên (Người mượn)</field>
+        <field name="category_id" ref="module_category_equipment_lending"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+
+    <!-- Nhóm Quản lý kho chi nhánh -->
+    <record id="group_equipment_branch_manager" model="res.groups">
+        <field name="name">Quản lý kho chi nhánh</field>
+        <field name="category_id" ref="module_category_equipment_lending"/>
+        <field name="implied_ids" eval="[(4, ref('group_equipment_user'))]"/>
+    </record>
+
+    <!-- Nhóm Quản trị viên thiết bị -->
+    <record id="group_equipment_admin" model="res.groups">
+        <field name="name">Quản trị viên thiết bị</field>
+        <field name="category_id" ref="module_category_equipment_lending"/>
+        <field name="implied_ids" eval="[(4, ref('group_equipment_branch_manager'))]"/>
+        <field name="users" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+    </record>
+
+    <!-- Record Rules -->
+    <data>
+        <!-- Phiếu mượn: Nhân viên xem và tạo phiếu của chính mình -->
+        <record id="rule_equipment_loan_user" model="ir.rule">
+            <field name="name">Equipment Loan: User reads/creates own loans</field>
+            <field name="model_id" ref="model_equipment_loan"/>
+            <field name="domain_force">[('borrower_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Phiếu mượn: Nhân viên chỉ được sửa phiếu ở trạng thái Nháp của chính mình; xóa được Nháp hoặc Đã hủy -->
+        <record id="rule_equipment_loan_user_draft_write" model="ir.rule">
+            <field name="name">Equipment Loan: User writes/unlinks own draft loans</field>
+            <field name="model_id" ref="model_equipment_loan"/>
+            <field name="domain_force">[('borrower_id', '=', user.id), ('state', '=', 'draft')]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_user'))]"/>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="rule_equipment_loan_user_cancelled_unlink" model="ir.rule">
+            <field name="name">Equipment Loan: User unlinks own cancelled loans</field>
+            <field name="model_id" ref="model_equipment_loan"/>
+            <field name="domain_force">[('borrower_id', '=', user.id), ('state', '=', 'cancelled')]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_user'))]"/>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <!-- Phiếu mượn: Quản lý chi nhánh xem phiếu đã gửi trở lên của chi nhánh mình quản lý, hoặc phiếu của chính mình/tự tạo -->
+        <record id="rule_equipment_loan_branch_manager" model="ir.rule">
+            <field name="name">Equipment Loan: Branch manager reads managed branches</field>
+            <field name="model_id" ref="model_equipment_loan"/>
+            <field name="domain_force">['|', '|', ('borrower_id', '=', user.id), ('create_uid', '=', user.id), '&amp;', ('branch_id.manager_ids', 'in', [user.id]), ('state', '!=', 'draft')]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_branch_manager'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Phiếu mượn: Quản lý chi nhánh chỉ thao tác ghi/hủy phiếu đã gửi (không phải Nháp của người khác) thuộc chi nhánh mình phụ trách -->
+        <record id="rule_equipment_loan_branch_manager_write" model="ir.rule">
+            <field name="name">Equipment Loan: Branch manager writes managed branches</field>
+            <field name="model_id" ref="model_equipment_loan"/>
+            <field name="domain_force">[('branch_id.manager_ids', 'in', [user.id]), ('state', '!=', 'draft')]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_branch_manager'))]"/>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <!-- Quản trị viên thấy tất cả phiếu đã gửi trở lên (không thấy phiếu Nháp của nhân viên khác) -->
+        <record id="rule_equipment_loan_admin" model="ir.rule">
+            <field name="name">Equipment Loan: Admin sees non-draft or own loans</field>
+            <field name="model_id" ref="model_equipment_loan"/>
+            <field name="domain_force">['|', '|', ('borrower_id', '=', user.id), ('create_uid', '=', user.id), ('state', '!=', 'draft')]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_admin'))]"/>
+        </record>
+
+        <!-- Chi tiết phiếu mượn: Nhân viên chỉ sửa/xóa dòng trên phiếu Nháp của chính mình -->
+        <record id="rule_equipment_loan_line_user_read" model="ir.rule">
+            <field name="name">Equipment Loan Line: User reads/creates own lines</field>
+            <field name="model_id" ref="model_equipment_loan_line"/>
+            <field name="domain_force">[('loan_id.borrower_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="rule_equipment_loan_line_user_draft_write" model="ir.rule">
+            <field name="name">Equipment Loan Line: User writes/unlinks own draft lines</field>
+            <field name="model_id" ref="model_equipment_loan_line"/>
+            <field name="domain_force">[('loan_id.borrower_id', '=', user.id), ('loan_id.state', '=', 'draft')]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_user'))]"/>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="rule_equipment_loan_line_user_cancelled_unlink" model="ir.rule">
+            <field name="name">Equipment Loan Line: User unlinks own cancelled lines</field>
+            <field name="model_id" ref="model_equipment_loan_line"/>
+            <field name="domain_force">[('loan_id.borrower_id', '=', user.id), ('loan_id.state', '=', 'cancelled')]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_user'))]"/>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="rule_equipment_loan_line_branch_manager" model="ir.rule">
+            <field name="name">Equipment Loan Line: Branch manager manages branch lines</field>
+            <field name="model_id" ref="model_equipment_loan_line"/>
+            <field name="domain_force">['|', '|', ('loan_id.borrower_id', '=', user.id), ('loan_id.create_uid', '=', user.id), '&amp;', ('loan_id.branch_id.manager_ids', 'in', [user.id]), ('loan_id.state', '!=', 'draft')]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_branch_manager'))]"/>
+        </record>
+
+        <record id="rule_equipment_loan_line_admin" model="ir.rule">
+            <field name="name">Equipment Loan Line: Admin full access on non-draft or own</field>
+            <field name="model_id" ref="model_equipment_loan_line"/>
+            <field name="domain_force">['|', '|', ('loan_id.borrower_id', '=', user.id), ('loan_id.create_uid', '=', user.id), ('loan_id.state', '!=', 'draft')]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_admin'))]"/>
+        </record>
+
+        <!-- Nhân viên chỉ thấy sự cố liên quan đến mình (chỉ đọc) -->
+        <record id="rule_equipment_incident_user" model="ir.rule">
+            <field name="name">Equipment Incident: User sees own incidents</field>
+            <field name="model_id" ref="model_equipment_incident"/>
+            <field name="domain_force">['|', ('responsible_user_id', '=', user.id), ('loan_id.borrower_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Quản lý chi nhánh thấy/tạo/sửa sự cố thuộc chi nhánh mình quản lý (không xóa) -->
+        <record id="rule_equipment_incident_branch_manager" model="ir.rule">
+            <field name="name">Equipment Incident: Branch manager sees managed branches</field>
+            <field name="model_id" ref="model_equipment_incident"/>
+            <field name="domain_force">['|', ('branch_id.manager_ids', 'in', [user.id]), ('responsible_user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_branch_manager'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Quản trị viên thấy tất cả sự cố -->
+        <record id="rule_equipment_incident_admin" model="ir.rule">
+            <field name="name">Equipment Incident: Admin sees all</field>
+            <field name="model_id" ref="model_equipment_incident"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_admin'))]"/>
+        </record>
+
+        <!-- Thiết bị: Quản lý chi nhánh chỉ được tạo/sửa thiết bị thuộc chi nhánh mình quản lý -->
+        <record id="rule_equipment_item_branch_manager_write" model="ir.rule">
+            <field name="name">Equipment Item: Branch manager writes managed branches</field>
+            <field name="model_id" ref="model_equipment_item"/>
+            <field name="domain_force">[('branch_id.manager_ids', 'in', [user.id])]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_branch_manager'))]"/>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Thiết bị: Quản trị viên toàn quyền trên tất cả chi nhánh -->
+        <record id="rule_equipment_item_admin_all" model="ir.rule">
+            <field name="name">Equipment Item: Admin full access</field>
+            <field name="model_id" ref="model_equipment_item"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_admin'))]"/>
+        </record>
+    </data>
+</odoo>

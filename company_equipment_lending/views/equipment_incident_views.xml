@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_equipment_incident_tree" model="ir.ui.view">
+        <field name="name">equipment.incident.tree</field>
+        <field name="model">equipment.incident</field>
+        <field name="arch" type="xml">
+            <tree string="Biên bản sự cố" class="o_eq_report_box" decoration-danger="severity in ('high', 'critical')" decoration-success="state == 'closed'">
+                <field name="name" optional="hide"/>
+                <field name="item_id"/>
+                <field name="extra_item_ids" widget="many2many_tags" optional="hide"/>
+                <field name="quantity" optional="hide"/>
+                <field name="branch_id" optional="hide"/>
+                <field name="loan_id"/>
+                <field name="responsible_user_id" widget="many2one_avatar_user"/>
+                <field name="incident_type"/>
+                <field name="severity" widget="badge" decoration-danger="severity in ('high', 'critical')" decoration-warning="severity == 'medium'" decoration-info="severity == 'low'"/>
+                <field name="expected_repair_date" optional="hide"/>
+                <field name="actual_repair_date" optional="hide"/>
+                <field name="estimated_cost" sum="Tổng chi phí"/>
+                <field name="paid_amount" sum="Tổng đã thu" optional="hide"/>
+                <field name="payment_status" widget="badge" decoration-success="payment_status == 'paid'" decoration-warning="payment_status == 'pending'" decoration-danger="payment_status == 'unpaid'"/>
+                <field name="state" widget="badge" decoration-success="state == 'closed'" decoration-info="state == 'resolved'" decoration-warning="state == 'investigating'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_equipment_incident_form" model="ir.ui.view">
+        <field name="name">equipment.incident.form</field>
+        <field name="model">equipment.incident</field>
+        <field name="arch" type="xml">
+            <form string="Biên bản sự cố" class="o_eq_form">
+                <header>
+                    <button name="action_investigate" string="Xác minh / Sửa chữa" type="object" class="btn-primary" attrs="{'invisible': [('state', '!=', 'draft')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_resolve" string="Đã khắc phục" type="object" class="btn-primary" attrs="{'invisible': [('state', '!=', 'investigating')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_close" string="Đóng sự cố" type="object" class="btn-primary" attrs="{'invisible': [('state', '!=', 'resolved')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_submit_payment_proof" string="Tôi đã chuyển khoản" type="object" class="btn-secondary" attrs="{'invisible': ['|', '|', '|', ('state', '=', 'draft'), ('is_responsible_user', '=', False), ('payment_status', '!=', 'unpaid'), ('estimated_cost', '&lt;=', 0)]}"/>
+                    <button name="action_confirm_paid" string="Xác nhận đã nhận tiền" type="object" class="btn-success" attrs="{'invisible': ['|', '|', ('state', '=', 'draft'), ('payment_status', '=', 'paid'), ('estimated_cost', '&lt;=', 0)]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_simulate_webhook_payment" string="Test Webhook nhận tiền" type="object" class="btn-info" attrs="{'invisible': ['|', '|', ('state', '=', 'draft'), ('payment_status', '=', 'paid'), ('estimated_cost', '&lt;=', 0)]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <field name="is_responsible_user" invisible="1"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,investigating,resolved,closed"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-info mb-3" role="alert" attrs="{'invisible': ['|', ('estimated_cost', '&lt;=', 0), ('payment_status', '!=', 'unpaid')]}">
+                        <i class="fa fa-qrcode me-1" title="VietQR"/>
+                        <strong>Thanh toán đền bù / sửa chữa:</strong> Mở tab <strong>Thanh toán &amp; Mã QR</strong> bên dưới để quét mã VietQR tự sinh, sau đó bấm <strong>Tôi đã chuyển khoản</strong>.
+                    </div>
+                    <div class="alert alert-warning mb-3" role="alert" attrs="{'invisible': [('payment_status', '!=', 'pending')]}">
+                        <i class="fa fa-clock-o me-1" title="Chờ đối soát"/>
+                        <strong>Đang chờ đối soát:</strong> Người mượn đã báo chuyển khoản. Quản lý/Admin vui lòng kiểm tra tài khoản và bấm <strong>Xác nhận đã nhận tiền</strong>.
+                    </div>
+                    <div class="alert alert-success mb-3" role="alert" attrs="{'invisible': ['|', ('estimated_cost', '&lt;=', 0), ('payment_status', '!=', 'paid')]}">
+                        <i class="fa fa-check-circle me-1" title="Đã thanh toán"/>
+                        <strong>Đã thanh toán đủ</strong> chi phí sửa chữa / đền bù cho biên bản sự cố này.
+                    </div>
+                    <div class="o_eq_section_card mb-3 position-relative">
+                        <widget name="web_ribbon" title="Đã đóng" bg_color="bg-success" attrs="{'invisible': [('state', '!=', 'closed')]}"/>
+                        <widget name="web_ribbon" title="Đang sửa chữa" bg_color="bg-warning" attrs="{'invisible': [('state', '!=', 'investigating')]}"/>
+                        <div class="oe_title">
+                            <label for="name" string="Mã biên bản sự cố"/>
+                            <h1>
+                                <field name="name" readonly="1"/>
+                            </h1>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-lg-6">
+                            <div class="o_eq_section_card">
+                                <div class="o_eq_section_title">
+                                    <i class="fa fa-wrench text-danger" title="Thiết bị"/> Thiết bị - Liên quan
+                                </div>
+                                <group>
+                                    <field name="related_loan_ids" invisible="1"/>
+                                    <field name="item_id"/>
+                                    <field name="extra_item_ids" widget="many2many_tags"/>
+                                    <field name="branch_id"/>
+                                    <field name="loan_id" domain="[('id', 'in', related_loan_ids)]" options="{'no_create': True}"/>
+                                    <field name="responsible_user_id" widget="many2one_avatar_user"/>
+                                </group>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6">
+                            <div class="o_eq_section_card">
+                                <div class="o_eq_section_title">
+                                    <i class="fa fa-clock-o text-warning" title="Tiến độ"/> Phân loại - Tiến độ sửa chữa
+                                </div>
+                                <group>
+                                    <field name="item_tracking_mode" invisible="1"/>
+                                    <field name="quantity" attrs="{'readonly': [('item_tracking_mode', '=', 'serial')]}"/>
+                                    <field name="incident_type"/>
+                                    <field name="severity"/>
+                                    <field name="expected_repair_date"/>
+                                    <field name="actual_repair_date"/>
+                                    <field name="late_days" attrs="{'invisible': [('late_days', '&lt;=', 0)]}"/>
+                                    <field name="late_fee" attrs="{'invisible': [('late_fee', '&lt;=', 0)]}"/>
+                                    <field name="estimated_cost" attrs="{'required': [('incident_type', 'in', ['damage', 'loss'])]}"/>
+                                    <field name="remaining_amount" attrs="{'invisible': [('estimated_cost', '&lt;=', 0)]}"/>
+                                    <field name="requires_payment" invisible="1"/>
+                                    <field name="payment_state" invisible="1"/>
+                                    <field name="payment_status" widget="badge" decoration-success="payment_status == 'paid'" decoration-warning="payment_status == 'pending'" decoration-danger="payment_status == 'unpaid'"/>
+                                    <field name="payment_date" attrs="{'invisible': [('payment_date', '=', False)]}"/>
+                                    <field name="payment_note" placeholder="Mã giao dịch / ghi chú thanh toán..."/>
+                                </group>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="o_eq_section_card">
+                        <notebook>
+                        <page string="Mô tả &amp; Kết quả xử lý" name="details">
+                            <group>
+                                <field name="description" placeholder="Mô tả chi tiết tình trạng hư hỏng hoặc sự cố..."/>
+                                <field name="resolution_note" placeholder="Ghi nhận phương án sửa chữa / đền bù sau khi xử lý..."/>
+                            </group>
+                        </page>
+                        <page string="Thanh toán &amp; Mã QR" name="payment_qr">
+                            <group>
+                                <group>
+                                    <field name="payment_status" widget="badge" decoration-success="payment_status == 'paid'" decoration-warning="payment_status == 'pending'" decoration-danger="payment_status == 'unpaid'"/>
+                                    <field name="payment_method"/>
+                                    <field name="payment_reference" readonly="1"/>
+                                </group>
+                                <group>
+                                    <field name="paid_amount"/>
+                                    <field name="payment_date"/>
+                                    <field name="transaction_ref"/>
+                                </group>
+                            </group>
+                            <div class="my-3">
+                                <field name="payment_qr_html" nolabel="1" readonly="1"/>
+                            </div>
+                            <group string="Chứng từ chuyển khoản (nếu đối soát thủ công)">
+                                <field name="payment_proof" widget="image" options="{'size': [240, 240]}"/>
+                            </group>
+                        </page>
+                        <page string="Ảnh minh chứng (tùy chọn)" name="evidence">
+                            <field name="photo" widget="image" options="{'size': [300, 300]}"/>
+                        </page>
+                    </notebook>
+                    </div>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_equipment_incident_pivot" model="ir.ui.view">
+        <field name="name">equipment.incident.pivot</field>
+        <field name="model">equipment.incident</field>
+        <field name="arch" type="xml">
+            <pivot string="Thống kê sự cố theo thiết bị">
+                <field name="item_id" type="row"/>
+                <field name="incident_type" type="col"/>
+                <field name="estimated_cost" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_equipment_incident_graph" model="ir.ui.view">
+        <field name="name">equipment.incident.graph</field>
+        <field name="model">equipment.incident</field>
+        <field name="arch" type="xml">
+            <graph string="Tỷ lệ hỏng hóc theo thiết bị" type="bar">
+                <field name="item_id"/>
+                <field name="incident_type"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_equipment_incident" model="ir.actions.act_window">
+        <field name="name">Biên bản sự cố / Hỏng hóc</field>
+        <field name="res_model">equipment.incident</field>
+        <field name="view_mode">tree,form,pivot,graph</field>
+    </record>
+
+    <!-- Views & Action riêng cho Menu Thanh toán (hóa đơn đền bù chưa hoàn tất) -->
+    <record id="view_equipment_payment_tree" model="ir.ui.view">
+        <field name="name">equipment.payment.tree</field>
+        <field name="model">equipment.incident</field>
+        <field name="arch" type="xml">
+            <tree string="Hóa đơn thanh toán đền bù" class="o_eq_report_box" create="false" delete="false" decoration-warning="payment_status == 'pending'" decoration-danger="payment_status == 'unpaid'">
+                <field name="name" string="Mã hóa đơn / Sự cố"/>
+                <field name="incident_type" string="Loại khoản thu"/>
+                <field name="item_id"/>
+                <field name="loan_id"/>
+                <field name="branch_id" optional="show"/>
+                <field name="responsible_user_id" widget="many2one_avatar_user"/>
+                <field name="estimated_cost" string="Tổng phải trả" sum="Tổng phải trả"/>
+                <field name="paid_amount" string="Đã thanh toán" sum="Tổng đã thu"/>
+                <field name="remaining_amount" string="Còn phải thu" sum="Tổng còn phải thu"/>
+                <field name="payment_reference"/>
+                <field name="payment_status" widget="badge" decoration-success="payment_status == 'paid'" decoration-warning="payment_status == 'pending'" decoration-danger="payment_status == 'unpaid'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_equipment_payment_form" model="ir.ui.view">
+        <field name="name">equipment.payment.form</field>
+        <field name="model">equipment.incident</field>
+        <field name="arch" type="xml">
+            <form string="Thanh toán phí đền bù" class="o_eq_form" create="false" delete="false">
+                <header>
+                    <button name="action_submit_payment_proof" string="Tôi đã chuyển khoản" type="object" class="btn-primary" attrs="{'invisible': ['|', ('is_responsible_user', '=', False), ('payment_status', '!=', 'unpaid')]}"/>
+                    <button name="action_confirm_paid" string="Xác nhận đã nhận tiền" type="object" class="btn-success" attrs="{'invisible': [('payment_status', '=', 'paid')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_simulate_webhook_payment" string="Test Webhook nhận tiền" type="object" class="btn-info" attrs="{'invisible': [('payment_status', '=', 'paid')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <field name="is_responsible_user" invisible="1"/>
+                    <field name="payment_status" widget="statusbar" statusbar_visible="unpaid,pending,paid"/>
+                </header>
+                <sheet>
+                    <div class="o_eq_section_card mb-3 position-relative">
+                        <widget name="web_ribbon" title="Đã thanh toán" bg_color="bg-success" attrs="{'invisible': [('payment_status', '!=', 'paid')]}"/>
+                        <widget name="web_ribbon" title="Chờ đối soát" bg_color="bg-warning" attrs="{'invisible': [('payment_status', '!=', 'pending')]}"/>
+                        <div class="oe_title">
+                            <label for="name" string="Mã hóa đơn / Biên bản sự cố"/>
+                            <h1>
+                                <field name="name" readonly="1"/>
+                            </h1>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning mb-3" role="alert" attrs="{'invisible': [('payment_status', '!=', 'pending')]}">
+                        <i class="fa fa-clock-o me-1" title="Chờ đối soát"/>
+                        <strong>Đang chờ đối soát:</strong> Người mượn đã báo chuyển khoản. Quản lý/Admin vui lòng kiểm tra tài khoản và bấm <strong>Xác nhận đã nhận tiền</strong> (hóa đơn sẽ tự động đóng &amp; rời khỏi danh sách chờ thanh toán).
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-lg-5">
+                            <div class="o_eq_section_card">
+                                <div class="o_eq_section_title">
+                                    <i class="fa fa-file-text-o text-primary" title="Thông tin hóa đơn"/> Thông tin khoản thu
+                                </div>
+                                <group>
+                                    <field name="item_id" readonly="1"/>
+                                    <field name="incident_type" string="Loại khoản thu" readonly="1"/>
+                                    <field name="extra_item_ids" widget="many2many_tags" attrs="{'invisible': [('extra_item_ids', '=', [])]}" readonly="1"/>
+                                    <field name="branch_id" readonly="1"/>
+                                    <field name="loan_id" readonly="1"/>
+                                    <field name="responsible_user_id" widget="many2one_avatar_user" readonly="1"/>
+                                    <field name="late_days" readonly="1" attrs="{'invisible': [('late_days', '&lt;=', 0)]}"/>
+                                    <field name="late_fee" readonly="1" attrs="{'invisible': [('late_fee', '&lt;=', 0)]}"/>
+                                    <field name="estimated_cost" string="Tổng phải trả" readonly="1"/>
+                                    <field name="paid_amount" readonly="1"/>
+                                    <field name="remaining_amount" readonly="1"/>
+                                    <field name="payment_method" readonly="1"/>
+                                    <field name="payment_reference" readonly="1"/>
+                                </group>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-7">
+                            <div class="o_eq_section_card">
+                                <div class="o_eq_section_title">
+                                    <i class="fa fa-qrcode text-success" title="Mã VietQR"/> Quét mã VietQR để chuyển khoản
+                                </div>
+                                <field name="payment_qr_html" nolabel="1" readonly="1"/>
+                            </div>
+                        </div>
+                    </div>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_equipment_payment" model="ir.actions.act_window">
+        <field name="name">Thanh toán đền bù</field>
+        <field name="res_model">equipment.incident</field>
+        <field name="view_mode">tree,form</field>
+        <field name="domain">[('estimated_cost', '&gt;', 0), ('payment_status', '!=', 'paid')]</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'tree', 'view_id': ref('view_equipment_payment_tree')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_equipment_payment_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Không có hóa đơn đền bù nào đang chờ thanh toán!
+            </p>
+            <p>
+                Hóa đơn tự động xuất hiện tại đây khi có biên bản sự cố phát sinh chi phí và sẽ biến mất sau khi xác nhận thanh toán thành công. Lịch sử đầy đủ vẫn được lưu tại mục Sự cố / Hỏng hóc.
+            </p>
+        </field>
+    </record>
+</odoo>

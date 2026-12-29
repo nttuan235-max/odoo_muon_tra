@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="vietqr_bank_tcb" model="equipment.vietqr.bank">
+            <field name="short_name">Techcombank</field>
+            <field name="name">Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank)</field>
+            <field name="code">TCB</field>
+            <field name="bin">970407</field>
+        </record>
+        <record id="vietqr_bank_zalopay" model="equipment.vietqr.bank">
+            <field name="short_name">ZaloPay</field>
+            <field name="name">Ví điện tử ZaloPay (VietQR)</field>
+            <field name="code">ZLP</field>
+            <field name="bin">971025</field>
+        </record>
+        <record id="vietqr_bank_mb" model="equipment.vietqr.bank">
+            <field name="short_name">MB Bank</field>
+            <field name="name">Ngân hàng TMCP Quân đội (MB)</field>
+            <field name="code">MB</field>
+            <field name="bin">970422</field>
+        </record>
+        <record id="vietqr_bank_vcb" model="equipment.vietqr.bank">
+            <field name="short_name">Vietcombank</field>
+            <field name="name">Ngân hàng TMCP Ngoại thương Việt Nam (VCB)</field>
+            <field name="code">VCB</field>
+            <field name="bin">970436</field>
+        </record>
+        <record id="vietqr_bank_bidv" model="equipment.vietqr.bank">
+            <field name="short_name">BIDV</field>
+            <field name="name">Ngân hàng TMCP Đầu tư và Phát triển Việt Nam (BIDV)</field>
+            <field name="code">BIDV</field>
+            <field name="bin">970418</field>
+        </record>
+        <record id="vietqr_bank_icb" model="equipment.vietqr.bank">
+            <field name="short_name">VietinBank</field>
+            <field name="name">Ngân hàng TMCP Công thương Việt Nam (VietinBank)</field>
+            <field name="code">ICB</field>
+            <field name="bin">970415</field>
+        </record>
+        <record id="vietqr_bank_acb" model="equipment.vietqr.bank">
+            <field name="short_name">ACB</field>
+            <field name="name">Ngân hàng TMCP Á Châu (ACB)</field>
+            <field name="code">ACB</field>
+            <field name="bin">970416</field>
+        </record>
+        <record id="vietqr_bank_vpb" model="equipment.vietqr.bank">
+            <field name="short_name">VPBank</field>
+            <field name="name">Ngân hàng TMCP Việt Nam Thịnh Vượng (VPBank)</field>
+            <field name="code">VPB</field>
+            <field name="bin">970432</field>
+        </record>
+        <record id="vietqr_bank_tpb" model="equipment.vietqr.bank">
+            <field name="short_name">TPBank</field>
+            <field name="name">Ngân hàng TMCP Tiên Phong (TPBank)</field>
+            <field name="code">TPB</field>
+            <field name="bin">970423</field>
+        </record>
+        <record id="vietqr_bank_stb" model="equipment.vietqr.bank">
+            <field name="short_name">Sacombank</field>
+            <field name="name">Ngân hàng TMCP Sài Gòn Thương Tín (Sacombank)</field>
+            <field name="code">STB</field>
+            <field name="bin">970403</field>
+        </record>
+        <record id="vietqr_bank_vba" model="equipment.vietqr.bank">
+            <field name="short_name">Agribank</field>
+            <field name="name">Ngân hàng Nông nghiệp và Phát triển Nông thôn (Agribank)</field>
+            <field name="code">VBA</field>
+            <field name="bin">970405</field>
+        </record>
+        <record id="vietqr_bank_vib" model="equipment.vietqr.bank">
+            <field name="short_name">VIB</field>
+            <field name="name">Ngân hàng TMCP Quốc tế Việt Nam (VIB)</field>
+            <field name="code">VIB</field>
+            <field name="bin">970441</field>
+        </record>
+        <record id="vietqr_bank_hdb" model="equipment.vietqr.bank">
+            <field name="short_name">HDBank</field>
+            <field name="name">Ngân hàng TMCP Phát triển TP.HCM (HDBank)</field>
+            <field name="code">HDB</field>
+            <field name="bin">970437</field>
+        </record>
+        <record id="vietqr_bank_msb" model="equipment.vietqr.bank">
+            <field name="short_name">MSB</field>
+            <field name="name">Ngân hàng TMCP Hàng Hải Việt Nam (MSB)</field>
+            <field name="code">MSB</field>
+            <field name="bin">970426</field>
+        </record>
+        <record id="vietqr_bank_ocb" model="equipment.vietqr.bank">
+            <field name="short_name">OCB</field>
+            <field name="name">Ngân hàng TMCP Phương Đông (OCB)</field>
+            <field name="code">OCB</field>
+            <field name="bin">970448</field>
+        </record>
+        <record id="vietqr_bank_shb" model="equipment.vietqr.bank">
+            <field name="short_name">SHB</field>
+            <field name="name">Ngân hàng TMCP Sài Gòn - Hà Nội (SHB)</field>
+            <field name="code">SHB</field>
+            <field name="bin">970443</field>
+        </record>
+    </data>
+</odoo>

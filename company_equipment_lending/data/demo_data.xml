@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Demo Users theo 3 nhóm quyền -->
+        <record id="demo_user_borrower" model="res.users">
+            <field name="name">Nguyễn Văn Mượn (Nhân viên)</field>
+            <field name="login">eq_borrower</field>
+            <field name="email">eq_borrower@example.com</field>
+            <field name="groups_id" eval="[(6, 0, [ref('company_equipment_lending.group_equipment_user')])]"/>
+        </record>
+
+        <record id="demo_user_manager" model="res.users">
+            <field name="name">Trần Quản Lý Kho (Chi nhánh)</field>
+            <field name="login">eq_manager</field>
+            <field name="email">eq_manager@example.com</field>
+            <field name="groups_id" eval="[(6, 0, [ref('company_equipment_lending.group_equipment_branch_manager')])]"/>
+        </record>
+
+        <record id="demo_user_admin" model="res.users">
+            <field name="name">Lê Quản Trị Thiết Bị (Admin)</field>
+            <field name="login">eq_admin</field>
+            <field name="email">eq_admin@example.com</field>
+            <field name="groups_id" eval="[(6, 0, [ref('company_equipment_lending.group_equipment_admin')])]"/>
+        </record>
+
+        <record id="demo_branch_hcm" model="equipment.branch">
+            <field name="name">Chi nhánh TP.HCM</field>
+            <field name="code">HCM</field>
+            <field name="address">Quận 1, TP. Hồ Chí Minh</field>
+            <field name="manager_ids" eval="[(4, ref('base.user_admin')), (4, ref('demo_user_manager'))]"/>
+        </record>
+
+        <record id="demo_branch_hn" model="equipment.branch">
+            <field name="name">Chi nhánh Hà Nội</field>
+            <field name="code">HN</field>
+            <field name="address">Quận Cầu Giấy, Hà Nội</field>
+            <field name="manager_ids" eval="[(4, ref('base.user_admin'))]"/>
+        </record>
+
+        <record id="demo_category_laptop" model="equipment.category">
+            <field name="name">Laptop dự phòng</field>
+            <field name="code">LAPTOP</field>
+            <field name="tracking_mode">serial</field>
+            <field name="max_loan_days">14</field>
+        </record>
+
+        <record id="demo_category_projector" model="equipment.category">
+            <field name="name">Máy chiếu</field>
+            <field name="code">PROJECTOR</field>
+            <field name="tracking_mode">serial</field>
+            <field name="max_loan_days">5</field>
+        </record>
+
+        <record id="demo_category_accessory" model="equipment.category">
+            <field name="name">Phụ kiện (Chuột, Cáp HDMI)</field>
+            <field name="code">ACCESSORY</field>
+            <field name="tracking_mode">quantity</field>
+            <field name="max_loan_days">7</field>
+        </record>
+
+        <record id="demo_item_laptop_01" model="equipment.item">
+            <field name="name">Laptop Dell Latitude 5430</field>
+            <field name="serial_number">SN-DELL-5430-001</field>
+            <field name="branch_id" ref="demo_branch_hcm"/>
+            <field name="category_id" ref="demo_category_laptop"/>
+            <field name="total_qty">1</field>
+        </record>
+
+        <record id="demo_item_projector_01" model="equipment.item">
+            <field name="name">Máy chiếu Epson EB-X06</field>
+            <field name="serial_number">SN-EPSON-X06-001</field>
+            <field name="branch_id" ref="demo_branch_hcm"/>
+            <field name="category_id" ref="demo_category_projector"/>
+            <field name="total_qty">1</field>
+        </record>
+
+        <record id="demo_item_hdmi_01" model="equipment.item">
+            <field name="name">Cáp HDMI 2m</field>
+            <field name="branch_id" ref="demo_branch_hcm"/>
+            <field name="category_id" ref="demo_category_accessory"/>
+            <field name="total_qty">10</field>
+        </record>
+
+        <record id="demo_item_laptop_hn_01" model="equipment.item">
+            <field name="name">Laptop HP EliteBook 840 G8</field>
+            <field name="serial_number">SN-HP-840G8-001</field>
+            <field name="branch_id" ref="demo_branch_hn"/>
+            <field name="category_id" ref="demo_category_laptop"/>
+            <field name="total_qty">1</field>
+        </record>
+
+        <record id="demo_item_mouse_hn_01" model="equipment.item">
+            <field name="name">Chuột không dây Logitech M331</field>
+            <field name="branch_id" ref="demo_branch_hn"/>
+            <field name="category_id" ref="demo_category_accessory"/>
+            <field name="total_qty">8</field>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,344 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_equipment_item_tree" model="ir.ui.view">
+        <field name="name">equipment.item.tree</field>
+        <field name="model">equipment.item</field>
+        <field name="arch" type="xml">
+            <tree string="Thiết bị nội bộ" class="o_eq_report_box" js_class="equipment_item_list" decoration-success="date_status == 'available'" decoration-warning="date_status == 'booked'" decoration-danger="date_status in ('maintenance', 'overdue')" decoration-muted="date_status == 'retired'">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="serial_number" optional="show"/>
+                <field name="category_id"/>
+                <field name="branch_id"/>
+                <field name="tracking_mode" optional="hide"/>
+                <field name="total_qty"/>
+                <field name="date_available_qty"/>
+                <field name="upcoming_booking_info"/>
+                <field name="current_holder_id" widget="many2one_avatar_user"/>
+                <field name="date_status" widget="badge" decoration-success="date_status == 'available'" decoration-warning="date_status == 'booked'" decoration-danger="date_status in ('maintenance', 'overdue')" decoration-muted="date_status == 'retired'"/>
+                <field name="state" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_equipment_item_form" model="ir.ui.view">
+        <field name="name">equipment.item.form</field>
+        <field name="model">equipment.item</field>
+        <field name="priority" eval="1"/>
+        <field name="arch" type="xml">
+            <form string="Thiết bị nội bộ" class="o_eq_form">
+                <header>
+                    <field name="has_overdue_loan" invisible="1"/>
+                    <button name="action_quick_borrow" string="Mượn nhanh" type="object" class="btn-primary" attrs="{'invisible': ['|', '|', ('state', 'in', ['maintenance', 'retired']), ('has_overdue_loan', '=', True), ('available_qty', '&lt;=', 0)]}"/>
+                    <button name="action_quick_borrow" string="Đặt lịch trước" type="object" class="btn-secondary" attrs="{'invisible': ['|', '|', ('state', 'in', ['maintenance', 'retired']), ('has_overdue_loan', '=', True), ('available_qty', '&gt;', 0)]}"/>
+                    <button name="action_set_available" string="Chuyển Sẵn sàng" type="object" class="btn-primary" attrs="{'invisible': [('state', 'not in', ['maintenance', 'retired'])]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_set_maintenance" string="Đưa vào bảo trì" type="object" attrs="{'invisible': [('state', 'in', ['maintenance', 'retired'])]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_set_retired" string="Thanh lý" type="object" attrs="{'invisible': [('state', '=', 'retired')]}" groups="company_equipment_lending.group_equipment_admin"/>
+                    <field name="state" widget="statusbar" statusbar_visible="available,borrowed,maintenance,retired"/>
+                </header>
+                <sheet>
+                    <div class="o_eq_section_card mb-3 position-relative">
+                        <widget name="web_ribbon" title="Bảo trì / Hỏng" bg_color="bg-danger" attrs="{'invisible': [('state', '!=', 'maintenance')]}"/>
+                        <widget name="web_ribbon" title="Thanh lý" bg_color="bg-secondary" attrs="{'invisible': [('state', '!=', 'retired')]}"/>
+                        <div class="oe_button_box" name="button_box">
+                            <button name="action_view_booking_calendar" type="object" class="oe_stat_button" icon="fa-calendar">
+                                <div class="o_stat_info">
+                                    <span class="o_stat_text">Xem lịch</span>
+                                    <span class="o_stat_text">đặt trước</span>
+                                </div>
+                            </button>
+                            <button name="action_view_loans" type="object" class="oe_stat_button" icon="fa-history" attrs="{'invisible': [('loan_count', '=', 0)]}">
+                                <field name="loan_count" widget="statinfo" string="Lượt mượn"/>
+                            </button>
+                            <button name="action_view_incidents" type="object" class="oe_stat_button" icon="fa-exclamation-triangle" attrs="{'invisible': [('incident_count', '=', 0)]}">
+                                <field name="incident_count" widget="statinfo" string="Sự cố"/>
+                            </button>
+                            <button name="action_open_3d_viewer" type="object" class="oe_stat_button" icon="fa-cube" attrs="{'invisible': [('has_model_3d', '=', False)]}">
+                                <div class="o_stat_info">
+                                    <span class="o_stat_text">Mô hình 3D</span>
+                                    <span class="o_stat_text">360°</span>
+                                </div>
+                            </button>
+                        </div>
+                        <field name="has_model_3d" invisible="1"/>
+                        <field name="image_1920" widget="image" class="oe_avatar o_eq_item_avatar" options="{'preview_image': 'image_1920'}"/>
+                        <div class="oe_title">
+                            <label for="name" string="Tên thiết bị"/>
+                            <h1>
+                                <field name="name" placeholder="VD: Laptop Dell Latitude 5430"/>
+                            </h1>
+                            <h4 class="text-muted">
+                                <field name="code" readonly="1"/>
+                            </h4>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-lg-6">
+                            <div class="o_eq_section_card">
+                                <div class="o_eq_section_title">
+                                    <i class="fa fa-laptop text-primary" title="Thông tin tài sản"/> Thông tin tài sản
+                                </div>
+                                <group>
+                                    <field name="category_id"/>
+                                    <field name="tracking_mode"/>
+                                    <field name="serial_number" attrs="{'required': [('tracking_mode', '=', 'serial')], 'invisible': [('tracking_mode', '!=', 'serial')]}"/>
+                                    <field name="branch_id"/>
+                                    <field name="loss_penalty_amount"/>
+                                    <field name="damage_penalty_amount"/>
+                                    <field name="late_fee_per_day"/>
+                                </group>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6">
+                            <div class="o_eq_section_card o_eq_slide_wrapper">
+                                <div class="o_eq_slide_face o_eq_slide_front">
+                                    <div class="o_eq_section_title justify-content-between">
+                                        <span><i class="fa fa-cubes text-success" title="Tồn kho"/> Tình trạng - Tồn kho</span>
+                                        <span class="o_eq_slide_toggle_btn" role="button" title="Trượt sang xem Chi tiết tài sản">
+                                            Chi tiết tài sản <i class="fa fa-arrow-right ms-1" title="Xem chi tiết"/>
+                                        </span>
+                                    </div>
+                                    <group>
+                                        <field name="total_qty" attrs="{'readonly': [('tracking_mode', '=', 'serial')]}"/>
+                                        <field name="borrowed_qty"/>
+                                        <field name="maintenance_qty"/>
+                                        <field name="available_qty"/>
+                                        <field name="current_holder_id" widget="many2one_avatar_user"/>
+                                        <field name="current_loan_id"/>
+                                    </group>
+                                </div>
+                                <div class="o_eq_slide_face o_eq_slide_back">
+                                    <div class="o_eq_section_title justify-content-between">
+                                        <span><i class="fa fa-microchip text-primary" title="Chi tiết tài sản"/> Chi tiết tài sản</span>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <button name="action_sync_category_specs" type="object" class="btn btn-sm btn-outline-secondary" string="Đồng bộ theo loại" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                                            <span class="o_eq_slide_toggle_btn" role="button" title="Quay lại Tình trạng - Tồn kho">
+                                                <i class="fa fa-arrow-left me-1" title="Quay lại"/> Tồn kho
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <field name="spec_value_ids" nolabel="1">
+                                        <tree editable="bottom">
+                                            <field name="sequence" widget="handle"/>
+                                            <field name="spec_line_id" invisible="1"/>
+                                            <field name="name" placeholder="VD: Màu sắc, CPU, Độ phân giải..."/>
+                                            <field name="value" placeholder="Nhập thông số..."/>
+                                        </tree>
+                                    </field>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="o_eq_section_card">
+                        <notebook>
+                        <page string="Ghi chú tình trạng" name="condition">
+                            <group>
+                                <field name="last_condition"/>
+                                <field name="condition_note" placeholder="Ghi chú cấu hình, phụ kiện đi kèm hoặc tình trạng hiện tại..."/>
+                                <field name="last_condition_photo" widget="image" options="{'size': [240, 240]}"/>
+                            </group>
+                        </page>
+                        <page string="Lịch sử mượn trả" name="loan_history">
+                            <field name="loan_line_ids" readonly="1">
+                                <tree>
+                                    <field name="loan_id"/>
+                                    <field name="borrower_id" widget="many2one_avatar_user"/>
+                                    <field name="date_from"/>
+                                    <field name="date_to"/>
+                                    <field name="quantity"/>
+                                    <field name="handover_condition"/>
+                                    <field name="return_condition"/>
+                                    <field name="has_issue"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Lịch sử sự cố" name="incident_history">
+                            <field name="incident_ids" readonly="1">
+                                <tree>
+                                    <field name="name"/>
+                                    <field name="loan_id"/>
+                                    <field name="incident_type"/>
+                                    <field name="severity"/>
+                                    <field name="expected_repair_date"/>
+                                    <field name="state" widget="badge"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Mô hình 3D" name="model_3d_tab">
+                            <group>
+                                <field name="model_3d" filename="model_3d_filename" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                                <field name="model_3d_filename" invisible="1"/>
+                            </group>
+                            <field name="model_3d" widget="model_viewer_3d" nolabel="1" readonly="1"/>
+                        </page>
+                    </notebook>
+                    </div>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_equipment_item_kanban" model="ir.ui.view">
+        <field name="name">equipment.item.kanban</field>
+        <field name="model">equipment.item</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" js_class="equipment_item_kanban" records_draggable="false" class="o_kanban_small_column" sample="1">
+                <field name="id"/>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="serial_number"/>
+                <field name="branch_id"/>
+                <field name="category_id"/>
+                <field name="tracking_mode"/>
+                <field name="total_qty"/>
+                <field name="borrowed_qty"/>
+                <field name="available_qty"/>
+                <field name="date_available_qty"/>
+                <field name="date_status"/>
+                <field name="has_overdue_loan"/>
+                <field name="has_model_3d"/>
+                <field name="upcoming_booking_info"/>
+                <field name="current_holder_id"/>
+                <field name="state"/>
+                <field name="image_1920"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <div t-attf-class="oe_kanban_global_click o_eq_kanban_card o_eq_status_#{record.date_status.raw_value}">
+                            <div class="o_eq_card_header">
+                                <div class="d-flex align-items-center gap-2">
+                                    <img t-if="record.image_1920.raw_value"
+                                         t-att-src="kanban_image('equipment.item', 'image_1920', record.id.raw_value)"
+                                         alt="Thiết bị"
+                                         class="o_eq_kanban_thumb"/>
+                                    <div>
+                                        <div class="o_eq_card_title">
+                                            <field name="name"/>
+                                        </div>
+                                        <div class="o_eq_card_code">
+                                            <field name="code"/>
+                                            <t t-if="record.serial_number.raw_value">
+                                                · SN: <field name="serial_number"/>
+                                            </t>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex-shrink-0">
+                                    <span t-if="record.date_status.raw_value == 'available'" class="o_eq_chip o_eq_chip_success text-nowrap">Sẵn sàng</span>
+                                    <span t-if="record.date_status.raw_value == 'booked'" class="o_eq_chip o_eq_chip_warning text-nowrap">Đã đặt / Bận</span>
+                                    <span t-if="record.date_status.raw_value == 'overdue'" class="o_eq_chip o_eq_chip_danger text-nowrap">Đã quá hạn</span>
+                                    <span t-if="record.date_status.raw_value == 'maintenance'" class="o_eq_chip o_eq_chip_danger text-nowrap">Bảo trì</span>
+                                    <span t-if="record.date_status.raw_value == 'retired'" class="o_eq_chip o_eq_chip_category text-nowrap">Thanh lý</span>
+                                </div>
+                            </div>
+
+                            <div class="o_eq_card_meta">
+                                <span class="o_eq_chip o_eq_chip_branch">
+                                    <i class="fa fa-building-o" title="Chi nhánh"/> <field name="branch_id"/>
+                                </span>
+                                <span class="o_eq_chip o_eq_chip_category">
+                                    <i class="fa fa-tag" title="Loại thiết bị"/> <field name="category_id"/>
+                                </span>
+                            </div>
+
+                            <div t-if="record.upcoming_booking_info.raw_value" class="mt-1 small text-danger">
+                                <i class="fa fa-calendar-times-o" title="Lịch đã đặt"/> <field name="upcoming_booking_info"/>
+                            </div>
+                            <div t-if="record.current_holder_id.raw_value" class="mt-1 small text-muted">
+                                <i class="fa fa-user-o" title="Người đang giữ"/> Đang giữ: <strong><field name="current_holder_id"/></strong>
+                            </div>
+
+                            <div class="o_eq_card_footer">
+                                <div class="small">
+                                    <span class="text-muted">Khả dụng: </span>
+                                    <strong class="text-dark"><field name="date_available_qty"/>/<field name="total_qty"/></strong>
+                                </div>
+                                <div t-if="record.has_overdue_loan.raw_value" class="flex-shrink-0">
+                                    <span class="o_eq_chip o_eq_chip_danger text-nowrap">
+                                        <i class="fa fa-lock" title="Khóa đặt trước"/> Chờ thu hồi
+                                    </span>
+                                </div>
+                                <div t-elif="record.date_available_qty.raw_value &gt; 0 and record.state.raw_value != 'maintenance' and record.state.raw_value != 'retired'">
+                                    <button name="action_quick_borrow" type="object" class="btn btn-primary o_eq_quick_btn">
+                                        <i class="fa fa-plus" title="Mượn nhanh"/> Mượn nhanh
+                                    </button>
+                                </div>
+                                <div t-elif="record.date_available_qty.raw_value &lt;= 0 and record.state.raw_value != 'maintenance' and record.state.raw_value != 'retired'">
+                                    <button name="action_quick_borrow" type="object" class="btn btn-outline-primary o_eq_quick_btn">
+                                        <i class="fa fa-calendar-plus-o" title="Đặt lịch trước"/> Đặt lịch trước
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_equipment_item_search" model="ir.ui.view">
+        <field name="name">equipment.item.search</field>
+        <field name="model">equipment.item</field>
+        <field name="arch" type="xml">
+            <search string="Tìm thiết bị">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="serial_number"/>
+                <field name="branch_id"/>
+                <field name="category_id"/>
+                <field name="current_holder_id"/>
+                <filter name="filter_available" string="Sẵn sàng" domain="[('state', '=', 'available'), ('available_qty', '&gt;', 0)]"/>
+                <filter name="filter_borrowed" string="Đang có người mượn" domain="['|', ('state', '=', 'borrowed'), ('borrowed_qty', '&gt;', 0)]"/>
+                <filter name="filter_overdue_item" string="Đang bị quá hạn" domain="[('has_overdue_loan', '=', True)]"/>
+                <filter name="filter_maintenance" string="Bảo trì / Hỏng" domain="[('state', '=', 'maintenance')]"/>
+                <filter name="filter_retired" string="Thanh lý" domain="[('state', '=', 'retired')]"/>
+                <separator/>
+                <filter name="filter_serial" string="Theo Serial" domain="[('tracking_mode', '=', 'serial')]"/>
+                <filter name="filter_quantity" string="Theo số lượng" domain="[('tracking_mode', '=', 'quantity')]"/>
+                <group expand="0" string="Nhóm theo">
+                    <filter name="group_branch" string="Chi nhánh" context="{'group_by': 'branch_id'}"/>
+                    <filter name="group_category" string="Loại thiết bị" context="{'group_by': 'category_id'}"/>
+                    <filter name="group_state" string="Trạng thái" context="{'group_by': 'state'}"/>
+                </group>
+                <searchpanel>
+                    <field name="branch_id" icon="fa-building" enable_counters="1"/>
+                    <field name="category_id" icon="fa-tags" enable_counters="1"/>
+                    <field name="state" icon="fa-circle" enable_counters="1"/>
+                </searchpanel>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_equipment_item_3d_form" model="ir.ui.view">
+        <field name="name">equipment.item.3d.form</field>
+        <field name="model">equipment.item</field>
+        <field name="priority" eval="99"/>
+        <field name="arch" type="xml">
+            <form string="Xem mô hình 3D thiết bị">
+                <sheet>
+                    <div class="mb-2">
+                        <h3 class="mb-0"><field name="name" readonly="1"/></h3>
+                        <small class="text-muted"><field name="code" readonly="1"/> · <field name="serial_number" readonly="1"/></small>
+                    </div>
+                    <field name="model_3d" widget="model_viewer_3d" nolabel="1" readonly="1"/>
+                </sheet>
+                <footer>
+                    <button string="Đóng" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_equipment_item" model="ir.actions.act_window">
+        <field name="name">Danh mục thiết bị</field>
+        <field name="res_model">equipment.item</field>
+        <field name="view_mode">kanban,tree,form</field>
+        <field name="search_view_id" ref="view_equipment_item_search"/>
+    </record>
+</odoo>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Email thông báo phiếu đã được duyệt -->
+        <record id="mail_template_loan_approved" model="mail.template">
+            <field name="name">Equipment Loan: Phiếu mượn đã được duyệt</field>
+            <field name="model_id" ref="model_equipment_loan"/>
+            <field name="subject">[Đã duyệt] Phiếu mượn thiết bị {{ object.name }}</field>
+            <field name="email_to">{{ object.borrower_id.email }}</field>
+            <field name="body_html" type="html">
+                <div>
+                    <p>Xin chào <t t-out="object.borrower_id.name"/>,</p>
+                    <p>Phiếu mượn thiết bị <strong><t t-out="object.name"/></strong> tại chi nhánh <strong><t t-out="object.branch_id.name"/></strong> đã được phê duyệt.</p>
+                    <p>Thời gian mượn: từ <strong><t t-out="object.date_from"/></strong> đến <strong><t t-out="object.date_to"/></strong>. Vui lòng liên hệ quản lý kho chi nhánh để làm thủ tục bàn giao.</p>
+                    <p>Trân trọng.</p>
+                </div>
+            </field>
+        </record>
+
+        <!-- Email nhắc trước hạn trả -->
+        <record id="mail_template_loan_due_soon" model="mail.template">
+            <field name="name">Equipment Loan: Nhắc sắp đến hạn trả</field>
+            <field name="model_id" ref="model_equipment_loan"/>
+            <field name="subject">[Nhắc hạn trả] Phiếu mượn thiết bị {{ object.name }}</field>
+            <field name="email_to">{{ object.borrower_id.email }}</field>
+            <field name="body_html" type="html">
+                <div>
+                    <p>Xin chào <t t-out="object.borrower_id.name"/>,</p>
+                    <p>Phiếu mượn thiết bị <strong><t t-out="object.name"/></strong> tại chi nhánh <strong><t t-out="object.branch_id.name"/></strong> sẽ đến hạn trả vào ngày <strong><t t-out="object.date_to"/></strong>.</p>
+                    <p>Vui lòng chuẩn bị hoàn trả thiết bị đúng hạn cho quản lý kho chi nhánh.</p>
+                    <p>Trân trọng.</p>
+                </div>
+            </field>
+        </record>
+
+        <!-- Email thông báo quá hạn -->
+        <record id="mail_template_loan_overdue" model="mail.template">
+            <field name="name">Equipment Loan: Thông báo quá hạn trả</field>
+            <field name="model_id" ref="model_equipment_loan"/>
+            <field name="subject">[QUÁ HẠN] Phiếu mượn thiết bị {{ object.name }}</field>
+            <field name="email_to">{{ object.borrower_id.email }}</field>
+            <field name="body_html" type="html">
+                <div>
+                    <p>Xin chào <t t-out="object.borrower_id.name"/>,</p>
+                    <p>Phiếu mượn thiết bị <strong><t t-out="object.name"/></strong> đã <strong>QUÁ HẠN TRẢ</strong> (hạn trả: <t t-out="object.date_to"/>).</p>
+                    <p>Vui lòng hoàn trả thiết bị ngay lập tức hoặc liên hệ quản lý kho chi nhánh <t t-out="object.branch_id.name"/>.</p>
+                </div>
+            </field>
+        </record>
+
+        <!-- Email cảnh báo lên Quản lý chi nhánh -->
+        <record id="mail_template_loan_escalation" model="mail.template">
+            <field name="name">Equipment Loan: Cảnh báo quá hạn lên Quản lý chi nhánh</field>
+            <field name="model_id" ref="model_equipment_loan"/>
+            <field name="subject">[CẢNH BÁO QUÁ HẠN] Phiếu mượn {{ object.name }} - {{ object.borrower_id.name }}</field>
+            <field name="email_to">{{ ','.join(e for e in object.branch_id.manager_ids.mapped('email') if e) }}</field>
+            <field name="body_html" type="html">
+                <div>
+                    <p>Kính gửi Quản lý kho chi nhánh <t t-out="object.branch_id.name"/>,</p>
+                    <p>Phiếu mượn thiết bị <strong><t t-out="object.name"/></strong> của nhân viên <strong><t t-out="object.borrower_id.name"/></strong> đã quá hạn trả quá ngưỡng cho phép (hạn trả: <t t-out="object.date_to"/>).</p>
+                    <p>Vui lòng kiểm tra và trực tiếp đôn đốc thu hồi thiết bị.</p>
+                </div>
+            </field>
+        </record>
+
+        <!-- Email thông báo sự cố hỏng hóc / mất mát -->
+        <record id="mail_template_incident_reported" model="mail.template">
+            <field name="name">Equipment Incident: Thông báo sự cố hỏng hóc / mất mát</field>
+            <field name="model_id" ref="model_equipment_incident"/>
+            <field name="subject">[SỰ CỐ THIẾT BỊ] {{ object.name }} - {{ object.item_id.name }}</field>
+            <field name="email_to">{{ ','.join(e for e in object.branch_id.manager_ids.mapped('email') if e) }}</field>
+            <field name="body_html" type="html">
+                <div>
+                    <p>Kính gửi Quản lý kho chi nhánh <t t-out="object.branch_id.name"/>,</p>
+                    <p>Hệ thống vừa ghi nhận biên bản sự cố <strong><t t-out="object.name"/></strong> cho thiết bị <strong><t t-out="object.item_id.display_name"/></strong>.</p>
+                    <ul>
+                        <li><strong>Phiếu mượn:</strong> <t t-out="object.loan_id.name or '-'"/></li>
+                        <li><strong>Người chịu trách nhiệm:</strong> <t t-out="object.responsible_user_id.name or '-'"/></li>
+                        <li><strong>Loại sự cố:</strong> <t t-out="object.incident_type"/> (Mức độ: <t t-out="object.severity"/>)</li>
+                        <li><strong>Mô tả:</strong> <t t-out="object.description"/></li>
+                    </ul>
+                    <p>Thiết bị đã được tự động chuyển sang trạng thái <strong>Bảo trì / Hỏng</strong> để tránh đặt mượn tiếp.</p>
+                </div>
+            </field>
+        </record>
+    </data>
+</odoo>

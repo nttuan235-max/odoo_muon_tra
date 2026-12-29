@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_equipment_loan_tree" model="ir.ui.view">
+        <field name="name">equipment.loan.tree</field>
+        <field name="model">equipment.loan</field>
+        <field name="arch" type="xml">
+            <tree string="Phiếu mượn thiết bị" class="o_eq_report_box" decoration-danger="state == 'overdue'" decoration-info="state in ('submitted', 'approved', 'return_requested')" decoration-success="state == 'returned'" decoration-muted="state == 'cancelled'">
+                <field name="name"/>
+                <field name="borrower_id" widget="many2one_avatar_user"/>
+                <field name="branch_id"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="actual_handover_date" optional="show"/>
+                <field name="actual_return_date" optional="hide"/>
+                <field name="state" widget="badge" decoration-danger="state == 'overdue'" decoration-warning="state == 'borrowed'" decoration-info="state in ('submitted', 'approved', 'return_requested')" decoration-success="state == 'returned'" decoration-muted="state == 'cancelled'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_equipment_loan_kanban" model="ir.ui.view">
+        <field name="name">equipment.loan.kanban</field>
+        <field name="model">equipment.loan</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" records_draggable="false" class="o_kanban_small_column" sample="1">
+                <field name="name"/>
+                <field name="borrower_id"/>
+                <field name="branch_id"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="purpose"/>
+                <field name="state"/>
+                <field name="is_late"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <div t-attf-class="oe_kanban_global_click o_eq_kanban_card o_eq_status_#{record.state.raw_value}">
+                            <div class="o_eq_card_header">
+                                <div>
+                                    <div class="o_eq_card_title">
+                                        <field name="name"/>
+                                    </div>
+                                    <div class="small text-muted">
+                                        <i class="fa fa-user-o" title="Người mượn"/> <field name="borrower_id"/>
+                                    </div>
+                                </div>
+                                <span class="o_eq_chip o_eq_chip_branch">
+                                    <field name="branch_id"/>
+                                </span>
+                            </div>
+                            <div class="mt-2 small text-secondary">
+                                <i class="fa fa-calendar-o" title="Thời gian mượn"/>
+                                <field name="date_from"/> → <strong><field name="date_to"/></strong>
+                            </div>
+                            <div t-if="record.purpose.raw_value" class="mt-1 small text-muted text-truncate">
+                                <field name="purpose"/>
+                            </div>
+                            <div class="o_eq_card_footer">
+                                <field name="state" widget="badge" decoration-danger="state == 'overdue'" decoration-warning="state == 'borrowed'" decoration-info="state in ('submitted', 'approved', 'return_requested')" decoration-success="state == 'returned'" decoration-muted="state == 'cancelled'"/>
+                                <span t-if="record.state.raw_value == 'overdue'" class="o_eq_chip o_eq_chip_danger">
+                                    <i class="fa fa-exclamation-circle" title="Quá hạn"/> Quá hạn
+                                </span>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_equipment_loan_form" model="ir.ui.view">
+        <field name="name">equipment.loan.form</field>
+        <field name="model">equipment.loan</field>
+        <field name="arch" type="xml">
+            <form string="Phiếu mượn thiết bị" class="o_eq_form">
+                <header>
+                    <button name="action_submit" string="Gửi duyệt" type="object" class="btn-primary" attrs="{'invisible': [('state', '!=', 'draft')]}"/>
+                    <button name="action_approve" string="Duyệt phiếu" type="object" class="btn-primary" attrs="{'invisible': [('state', '!=', 'submitted')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_reject" string="Từ chối" type="object" class="btn-danger" attrs="{'invisible': [('state', '!=', 'submitted')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_open_handover_wizard" string="Bàn giao thiết bị" type="object" class="btn-primary" attrs="{'invisible': [('state', '!=', 'approved')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <field name="is_current_user_borrower" invisible="1"/>
+                    <button name="action_open_return_request_wizard" string="Gửi yêu cầu trả thiết bị" type="object" class="btn-primary" attrs="{'invisible': ['|', ('state', 'not in', ['borrowed', 'overdue']), ('is_current_user_borrower', '=', False)]}"/>
+                    <button name="action_open_return_wizard" string="Kiểm tra &amp; Xác nhận trả" type="object" class="btn-primary" attrs="{'invisible': [('state', '!=', 'return_requested')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_open_return_wizard" string="Nhận trả trực tiếp" type="object" class="btn-secondary" attrs="{'invisible': [('state', 'not in', ['borrowed', 'overdue'])]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_send_manual_reminder" string="Gửi nhắc nhở ngay" type="object" class="btn-warning" attrs="{'invisible': [('state', 'not in', ['borrowed', 'overdue'])]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_cancel" string="Hủy phiếu" type="object" attrs="{'invisible': [('state', '!=', 'draft')]}"/>
+                    <button name="action_cancel" string="Hủy phiếu" type="object" attrs="{'invisible': [('state', 'not in', ['submitted', 'approved'])]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                    <button name="action_reset_draft" string="Đưa về Nháp" type="object" attrs="{'invisible': [('state', '!=', 'cancelled')]}"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved,borrowed,return_requested,returned"/>
+                </header>
+                <div class="alert alert-danger o_eq_alert_banner text-center" role="alert" attrs="{'invisible': [('state', '!=', 'overdue')]}">
+                    <i class="fa fa-exclamation-triangle me-1" title="Quá hạn"/>
+                    <strong>Phiếu mượn đang QUÁ HẠN TRẢ!</strong> Vui lòng hoàn trả thiết bị ngay hoặc liên hệ Quản lý kho chi nhánh.
+                </div>
+                <div class="alert alert-info o_eq_alert_banner text-center" role="alert" attrs="{'invisible': [('state', '!=', 'return_requested')]}">
+                    <i class="fa fa-clock-o me-1" title="Chờ xác nhận"/>
+                    <strong>Người mượn đã gửi yêu cầu trả thiết bị</strong> — đang chờ Quản lý kho chi nhánh kiểm tra và xác nhận.
+                </div>
+                <div class="alert alert-warning o_eq_alert_banner text-center" role="alert" attrs="{'invisible': [('is_inter_branch', '=', False)]}">
+                    <i class="fa fa-truck me-1" title="Liên chi nhánh"/>
+                    <strong>Mượn liên chi nhánh:</strong> Người mượn thuộc chi nhánh khác đang đặt thiết bị tại kho này — hệ thống tự động giữ chỗ thêm <strong><field name="transit_days" class="oe_inline"/> ngày</strong> vận chuyển mỗi chiều.
+                    <span attrs="{'invisible': [('inter_branch_fee', '&lt;=', 0)]}">
+                        Phí vận chuyển liên chi nhánh: <strong><field name="inter_branch_fee" class="oe_inline"/> đ</strong> (tự động tạo hóa đơn tại mục Thanh toán khi duyệt).
+                    </span>
+                </div>
+                <div class="alert alert-danger o_eq_alert_banner text-center" role="alert" attrs="{'invisible': [('has_unpaid_bills', '=', False)]}">
+                    <i class="fa fa-ban me-1" title="Chưa thanh toán"/>
+                    <strong>Người mượn đang có hóa đơn chưa thanh toán:&#160;</strong>
+                    <field name="unpaid_bills_summary" class="oe_inline"/>.
+                    Vui lòng hoàn tất tại mục <strong>Thanh toán</strong> trước khi mượn tiếp!
+                </div>
+                <sheet>
+                    <div class="o_eq_section_card mb-3 position-relative">
+                        <widget name="web_ribbon" title="Quá hạn" bg_color="bg-danger" attrs="{'invisible': [('state', '!=', 'overdue')]}"/>
+                        <widget name="web_ribbon" title="Đã trả" bg_color="bg-success" attrs="{'invisible': [('state', '!=', 'returned')]}"/>
+                        <widget name="web_ribbon" title="Đã hủy" bg_color="bg-secondary" attrs="{'invisible': [('state', '!=', 'cancelled')]}"/>
+                        <div class="oe_button_box" name="button_box">
+                            <button name="action_view_incidents" type="object" class="oe_stat_button" icon="fa-exclamation-triangle" attrs="{'invisible': [('incident_count', '=', 0)]}">
+                                <field name="incident_count" widget="statinfo" string="Sự cố"/>
+                            </button>
+                        </div>
+                        <div class="oe_title">
+                            <label for="name" string="Mã phiếu mượn"/>
+                            <h1>
+                                <field name="name" readonly="1"/>
+                            </h1>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-lg-6">
+                            <div class="o_eq_section_card">
+                                <div class="o_eq_section_title">
+                                    <i class="fa fa-user-circle text-primary" title="Người mượn"/> Thông tin người mượn
+                                </div>
+                                <group>
+                                    <field name="can_change_borrower" invisible="1"/>
+                                    <field name="is_inter_branch" invisible="1"/>
+                                    <field name="has_unpaid_bills" invisible="1"/>
+                                    <field name="borrower_id" widget="many2one_avatar_user" attrs="{'readonly': ['|', ('state', '!=', 'draft'), ('can_change_borrower', '=', False)]}" force_save="1"/>
+                                    <field name="borrower_branch_id" attrs="{'invisible': [('borrower_branch_id', '=', False)]}"/>
+                                    <field name="branch_id" attrs="{'readonly': ['|', ('state', '!=', 'draft'), ('line_ids', '!=', [])]}" force_save="1"/>
+                                    <field name="inter_branch_fee" attrs="{'invisible': [('is_inter_branch', '=', False)]}"/>
+                                    <field name="purpose" placeholder="VD: Phục vụ họp khách hàng / đi công tác..." attrs="{'readonly': [('state', 'not in', ['draft', 'submitted'])]}"/>
+                                </group>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6">
+                            <div class="o_eq_section_card">
+                                <div class="o_eq_section_title">
+                                    <i class="fa fa-calendar text-success" title="Lịch trình"/> Lịch trình mượn - Bàn giao
+                                </div>
+                                <group>
+                                    <field name="date_from" attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                                    <field name="date_to" attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                                    <field name="effective_date_from" attrs="{'invisible': [('is_inter_branch', '=', False)]}"/>
+                                    <field name="effective_date_to" attrs="{'invisible': [('is_inter_branch', '=', False)]}"/>
+                                    <field name="actual_handover_date" attrs="{'invisible': [('actual_handover_date', '=', False)]}"/>
+                                    <field name="actual_return_date" attrs="{'invisible': [('actual_return_date', '=', False)]}"/>
+                                    <field name="handover_user_id" widget="many2one_avatar_user" attrs="{'invisible': [('handover_user_id', '=', False)]}"/>
+                                    <field name="return_user_id" widget="many2one_avatar_user" attrs="{'invisible': [('return_user_id', '=', False)]}"/>
+                                </group>
+                            </div>
+                        </div>
+                    </div>
+                    <field name="available_item_ids" invisible="1"/>
+                    <div class="o_eq_section_card">
+                        <notebook>
+                        <page string="Thiết bị mượn" name="lines">
+                            <field name="line_ids" attrs="{'readonly': [('state', '!=', 'draft')]}">
+                                <tree editable="bottom">
+                                    <field name="item_id" widget="equipment_loan_item_m2o" domain="[('branch_id', '=?', parent.branch_id), ('state', 'not in', ['maintenance', 'retired']), ('has_overdue_loan', '=', False)]" options="{'no_create': True}"/>
+                                    <field name="tracking_mode" optional="hide"/>
+                                    <field name="available_qty" readonly="1"/>
+                                    <field name="quantity" attrs="{'readonly': [('tracking_mode', '=', 'serial')]}"/>
+                                    <field name="handover_condition"/>
+                                    <field name="handover_note" optional="hide"/>
+                                    <field name="handover_photo" widget="image" options="{'size': [60, 60]}" optional="hide"/>
+                                    <field name="return_condition"/>
+                                    <field name="return_note" optional="hide"/>
+                                    <field name="return_photo" widget="image" options="{'size': [60, 60]}" optional="hide"/>
+                                    <field name="has_issue"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Cấu hình nhắc hạn" name="reminders" groups="company_equipment_lending.group_equipment_branch_manager">
+                            <group>
+                                <group>
+                                    <field name="escalation_days"/>
+                                    <field name="last_reminder_datetime" readonly="1"/>
+                                </group>
+                                <group>
+                                    <field name="due_soon_notified" readonly="1"/>
+                                    <field name="overdue_notified" readonly="1"/>
+                                    <field name="escalated" readonly="1"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                    </div>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- Calendar View: nhìn trực quan lịch mượn tránh đặt trùng -->
+    <record id="view_equipment_loan_calendar" model="ir.ui.view">
+        <field name="name">equipment.loan.calendar</field>
+        <field name="model">equipment.loan</field>
+        <field name="arch" type="xml">
+            <calendar string="Lịch mượn thiết bị" date_start="date_from" date_stop="date_to" color="branch_id" mode="month">
+                <field name="name"/>
+                <field name="equipment_summary"/>
+                <field name="borrower_id"/>
+                <field name="state"/>
+            </calendar>
+        </field>
+    </record>
+
+    <!-- Pivot & Graph View cho báo cáo -->
+    <record id="view_equipment_loan_pivot" model="ir.ui.view">
+        <field name="name">equipment.loan.pivot</field>
+        <field name="model">equipment.loan</field>
+        <field name="arch" type="xml">
+            <pivot string="Thống kê mượn trả - trả trễ">
+                <field name="branch_id" type="row"/>
+                <field name="borrower_id" type="row"/>
+                <field name="is_late" type="col"/>
+                <field name="state" type="col"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_equipment_loan_graph" model="ir.ui.view">
+        <field name="name">equipment.loan.graph</field>
+        <field name="model">equipment.loan</field>
+        <field name="arch" type="xml">
+            <graph string="Biểu đồ mượn trả - trả trễ" type="bar">
+                <field name="branch_id"/>
+                <field name="is_late"/>
+            </graph>
+        </field>
+    </record>
+
+    <!-- Pivot & Graph View cho tần suất mượn theo loại thiết bị -->
+    <record id="view_equipment_loan_line_tree" model="ir.ui.view">
+        <field name="name">equipment.loan.line.tree</field>
+        <field name="model">equipment.loan.line</field>
+        <field name="arch" type="xml">
+            <tree string="Chi tiết lượt mượn thiết bị" class="o_eq_report_box" create="false" delete="false" decoration-danger="loan_state == 'overdue'">
+                <field name="loan_id"/>
+                <field name="borrower_id" widget="many2one_avatar_user"/>
+                <field name="branch_id"/>
+                <field name="category_id"/>
+                <field name="item_id"/>
+                <field name="quantity"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="loan_state" widget="badge" decoration-danger="loan_state == 'overdue'" decoration-warning="loan_state == 'borrowed'" decoration-info="loan_state == 'return_requested'" decoration-success="loan_state == 'returned'"/>
+                <button name="action_open_loan" type="object" string="Xem tiến độ" icon="fa-external-link" class="btn-link"/>
+                <field name="handover_condition" optional="show"/>
+                <field name="return_condition" optional="show"/>
+                <field name="has_issue" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_equipment_currently_borrowed" model="ir.actions.act_window">
+        <field name="name">Thiết bị đang cho mượn</field>
+        <field name="res_model">equipment.loan.line</field>
+        <field name="view_mode">tree,pivot,graph</field>
+        <field name="domain">[('loan_state', 'in', ['borrowed', 'overdue', 'return_requested'])]</field>
+    </record>
+
+    <record id="view_equipment_loan_line_pivot" model="ir.ui.view">
+        <field name="name">equipment.loan.line.pivot</field>
+        <field name="model">equipment.loan.line</field>
+        <field name="arch" type="xml">
+            <pivot string="Tần suất mượn theo loại thiết bị">
+                <field name="category_id" type="row"/>
+                <field name="item_id" type="row"/>
+                <field name="branch_id" type="col"/>
+                <field name="quantity" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_equipment_loan_line_graph" model="ir.ui.view">
+        <field name="name">equipment.loan.line.graph</field>
+        <field name="model">equipment.loan.line</field>
+        <field name="arch" type="xml">
+            <graph string="Tần suất mượn theo loại thiết bị" type="bar">
+                <field name="category_id"/>
+                <field name="quantity" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_equipment_loan_analytics" model="ir.actions.act_window">
+        <field name="name">Phân tích tần suất mượn</field>
+        <field name="res_model">equipment.loan.line</field>
+        <field name="view_mode">graph,pivot,tree</field>
+    </record>
+
+    <record id="view_equipment_loan_search" model="ir.ui.view">
+        <field name="name">equipment.loan.search</field>
+        <field name="model">equipment.loan</field>
+        <field name="arch" type="xml">
+            <search string="Tìm phiếu mượn">
+                <field name="name"/>
+                <field name="borrower_id"/>
+                <field name="branch_id"/>
+                <filter name="filter_my_loans" string="Phiếu của tôi" domain="[('borrower_id', '=', uid)]"/>
+                <filter name="filter_overdue" string="Quá hạn" domain="[('state', '=', 'overdue')]"/>
+                <filter name="filter_borrowed" string="Đang mượn" domain="[('state', '=', 'borrowed')]"/>
+                <filter name="filter_return_requested" string="Chờ xác nhận trả" domain="[('state', '=', 'return_requested')]"/>
+                <filter name="filter_to_approve" string="Chờ duyệt" domain="[('state', '=', 'submitted')]"/>
+                <group expand="0" string="Nhóm theo">
+                    <filter name="group_branch" string="Chi nhánh" context="{'group_by': 'branch_id'}"/>
+                    <filter name="group_borrower" string="Người mượn" context="{'group_by': 'borrower_id'}"/>
+                    <filter name="group_state" string="Trạng thái" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_equipment_loan" model="ir.actions.act_window">
+        <field name="name">Phiếu mượn thiết bị</field>
+        <field name="res_model">equipment.loan</field>
+        <field name="view_mode">tree,kanban,form,calendar,pivot,graph</field>
+        <field name="search_view_id" ref="view_equipment_loan_search"/>
+    </record>
+</odoo>

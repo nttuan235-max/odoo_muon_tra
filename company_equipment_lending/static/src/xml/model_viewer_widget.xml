@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="company_equipment_lending.ModelViewer3DField" owl="1">
+        <div class="o_eq_3d_container">
+            <t t-if="hasModel">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small text-muted">
+                        <i class="fa fa-arrows me-1"/>Kéo chuột để xoay 360° · Cuộn để phóng to / thu nhỏ
+                    </span>
+                    <button type="button"
+                            class="btn btn-sm btn-outline-secondary"
+                            t-on-click="toggleRotate">
+                        <i class="fa fa-refresh me-1"/>
+                        <t t-if="state.autoRotate">Tạm dừng xoay</t>
+                        <t t-else="">Tự động xoay</t>
+                    </button>
+                </div>
+                <model-viewer t-att-src="modelUrl"
+                              camera-controls="1"
+                              t-att-auto-rotate="state.autoRotate ? '1' : null"
+                              shadow-intensity="1"
+                              exposure="1.0"
+                              style="width: 100%; height: 420px; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); border-radius: 14px; border: 1px solid #cbd5e1;">
+                </model-viewer>
+            </t>
+            <t t-else="">
+                <div class="text-center p-5 bg-light rounded-3 border">
+                    <i class="fa fa-cube fa-3x text-muted mb-2"/>
+                    <p class="mb-0 text-muted">Thiết bị này chưa có file mô hình 3D (.glb). Vui lòng tải lên file .glb để xem trước 360°.</p>
+                </div>
+            </t>
+        </div>
+    </t>
+</templates>

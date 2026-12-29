@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_equipment_category_tree" model="ir.ui.view">
+        <field name="name">equipment.category.tree</field>
+        <field name="model">equipment.category</field>
+        <field name="arch" type="xml">
+            <tree string="Loại thiết bị" class="o_eq_report_box">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="tracking_mode"/>
+                <field name="max_loan_days"/>
+                <field name="item_count"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_equipment_category_form" model="ir.ui.view">
+        <field name="name">equipment.category.form</field>
+        <field name="model">equipment.category</field>
+        <field name="arch" type="xml">
+            <form string="Loại thiết bị" class="o_eq_form">
+                <sheet>
+                    <div class="o_eq_section_card">
+                        <div class="o_eq_section_title">
+                            <i class="fa fa-tags text-primary" title="Loại thiết bị"/> Cấu hình loại thiết bị
+                        </div>
+                        <group>
+                            <group>
+                                <field name="name"/>
+                                <field name="code"/>
+                                <field name="active"/>
+                            </group>
+                            <group>
+                                <field name="tracking_mode"/>
+                                <field name="spec_profile"/>
+                                <field name="max_loan_days"/>
+                            </group>
+                        </group>
+                        <group>
+                            <field name="description"/>
+                        </group>
+                        <notebook>
+                            <page string="Cấu hình thông số chi tiết" name="spec_templates">
+                                <field name="spec_template_ids">
+                                    <tree editable="bottom">
+                                        <field name="sequence" widget="handle"/>
+                                        <field name="name" placeholder="VD: Màu sắc, CPU, RAM, Độ sáng, Chiều dài..."/>
+                                        <field name="default_placeholder" placeholder="Gợi ý nhập giá trị..."/>
+                                    </tree>
+                                </field>
+                            </page>
+                        </notebook>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_equipment_category_kanban" model="ir.ui.view">
+        <field name="name">equipment.category.kanban</field>
+        <field name="model">equipment.category</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_small_column" sample="1">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="tracking_mode"/>
+                <field name="max_loan_days"/>
+                <field name="item_count"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <div class="oe_kanban_global_click o_eq_kanban_card o_eq_status_available">
+                            <div class="o_eq_card_header">
+                                <div>
+                                    <div class="o_eq_card_title"><field name="name"/></div>
+                                    <div class="o_eq_card_code"><field name="code"/></div>
+                                </div>
+                                <span class="o_eq_chip o_eq_chip_branch">
+                                    <field name="item_count"/> thiết bị
+                                </span>
+                            </div>
+                            <div class="o_eq_card_meta">
+                                <span class="o_eq_chip o_eq_chip_category">
+                                    <field name="tracking_mode"/>
+                                </span>
+                                <span class="o_eq_chip o_eq_chip_info">
+                                    Tối đa <field name="max_loan_days"/> ngày
+                                </span>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="action_equipment_category" model="ir.actions.act_window">
+        <field name="name">Loại thiết bị</field>
+        <field name="res_model">equipment.category</field>
+        <field name="view_mode">kanban,tree,form</field>
+    </record>
+</odoo>
