@@ -10,6 +10,10 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
+# Environment & Secrets
+.env
+.env.*
+
 # Logs & temporary files
 *.log
 *.tmp

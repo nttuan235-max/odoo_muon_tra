@@ -11,6 +11,7 @@ class EquipmentLoan(models.Model):
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'create_date desc, id desc'
 
+    # 1. Thông tin người mượn, chi nhánh xuất & cấu hình mượn liên chi nhánh
     name = fields.Char(
         string='Mã phiếu mượn',
         required=True,
@@ -160,7 +161,13 @@ class EquipmentLoan(models.Model):
         string='Cảnh báo thiếu món trong bộ',
         compute='_compute_kit_missing_warning',
     )
+    ai_suggestion_note = fields.Char(
+        string='Gợi ý từ AI',
+        readonly=True,
+        copy=False,
+    )
 
+    # 2. Tự động bung thành phần Combo Kit khi mở form từ nút "Mượn bộ này" hoặc tạo mới
     @api.model
     def default_get(self, fields_list):
         res = super().default_get(fields_list)
@@ -208,6 +215,7 @@ class EquipmentLoan(models.Model):
             self._notify_state_change_realtime()
         return res
 
+    # 3. Đẩy thông báo WebSocket (bus.bus) khi trạng thái phiếu thay đổi để UI tự cập nhật
     def _notify_state_change_realtime(self):
         """Đẩy thông báo WebSocket (bus.bus) để trình duyệt người mượn/quản lý tự cập nhật."""
         admin_group = self.env.ref('company_equipment_lending.group_equipment_admin', raise_if_not_found=False)
@@ -366,6 +374,7 @@ class EquipmentLoan(models.Model):
                 available = candidates.filtered(lambda it: it.available_qty > 0)
             loan.available_item_ids = available
 
+    # 4. Kiểm tra điều kiện mượn: chi nhánh, mượn lẻ, thời hạn, trùng lịch Serial & tồn khả dụng
     def _check_lines_availability(self):
         """Kiểm tra điều kiện mượn, trùng lịch Serial và tồn khả dụng theo số lượng."""
         self.ensure_one()
@@ -385,7 +394,12 @@ class EquipmentLoan(models.Model):
                     _('Thiết bị "%s" thuộc chi nhánh "%s", không khớp với chi nhánh "%s" của phiếu mượn!')
                     % (item.display_name, item.branch_id.name, self.branch_id.name)
                 )
-            if not line.kit_id and not item.allow_single_loan:
+            effective_kit = line.kit_id or (
+                self.kit_id if self.kit_id and item in self.kit_id.line_ids.mapped('item_id') else False
+            )
+            if effective_kit and not line.kit_id:
+                line.sudo().write({'kit_id': effective_kit.id})
+            if not effective_kit and not item.allow_single_loan:
                 kit_names = ', '.join(item.kit_line_ids.mapped('kit_id.name')) or _('Bộ thiết bị (Combo)')
                 raise ValidationError(
                     _('Thiết bị "%s" chỉ được phép mượn theo Bộ thiết bị (%s), không cho phép mượn lẻ!')
@@ -429,6 +443,7 @@ class EquipmentLoan(models.Model):
                     % (item.name, avail, self.date_from, self.date_to, line.quantity)
                 )
 
+    # 5. Kiểm tra & chặn người mượn nếu đang có phiếu quá hạn hoặc hóa đơn chưa thanh toán
     def _get_unpaid_bills(self):
         self.ensure_one()
         if not self.borrower_id:
@@ -494,6 +509,7 @@ class EquipmentLoan(models.Model):
                     % (loan.borrower_id.name, len(unpaid), bill_list, f'{total_rem:,.0f}')
                 )
 
+    # 6. Xử lý Combo Kit: bung thành phần khi chọn bộ, cảnh báo thiếu món & kiểm tra toàn vẹn bộ
     @api.onchange('kit_id', 'kit_qty')
     def _onchange_kit_id(self):
         if self.state != 'draft':
@@ -536,6 +552,132 @@ class EquipmentLoan(models.Model):
                 }))
         if commands:
             self.line_ids = commands
+
+    @api.onchange('line_ids')
+    def _onchange_line_ids_restore_kit(self):
+        if self.state != 'draft' or not self.kit_id or not self.kit_id.line_ids:
+            return
+        qty_mult = max(1, self.kit_qty or 1)
+        by_item = {l.item_id.id: l for l in self.line_ids if l.item_id}
+        restored_names = []
+        commands = []
+        for kline in self.kit_id.line_ids:
+            if not kline.item_id:
+                continue
+            req_qty = (kline.quantity or 1) * qty_mult
+            existing = by_item.get(kline.item_id.id)
+            if not existing:
+                commands.append((0, 0, {
+                    'item_id': kline.item_id.id,
+                    'quantity': req_qty,
+                    'kit_id': self.kit_id.id,
+                }))
+                restored_names.append(kline.item_id.name)
+            elif existing.quantity < req_qty:
+                existing.quantity = req_qty
+                if not existing.kit_id:
+                    existing.kit_id = self.kit_id.id
+                restored_names.append(kline.item_id.name)
+        if commands:
+            self.line_ids = commands
+        if restored_names:
+            return {
+                'warning': {
+                    'title': _('Thành phần bắt buộc của Bộ thiết bị'),
+                    'message': _(
+                        'Không thể xóa hoặc giảm số lượng thiết bị bắt buộc của bộ "%s" (%s). '
+                        'Hệ thống đã tự động khôi phục lại. Nếu muốn bỏ bộ, hãy xóa chọn trường "Mượn theo Bộ (Combo)".'
+                    ) % (self.kit_id.name, ', '.join(restored_names)),
+                }
+            }
+
+    def action_restore_kit_lines(self):
+        """Khôi phục lại đầy đủ các thiết bị thành phần của Bộ thiết bị đang chọn."""
+        for loan in self:
+            if loan.state != 'draft' or not loan.kit_id:
+                continue
+            qty_mult = max(1, loan.kit_qty or 1)
+            by_item = {l.item_id.id: l for l in loan.line_ids if l.item_id}
+            commands = []
+            for kline in loan.kit_id.line_ids:
+                if not kline.item_id:
+                    continue
+                req_qty = (kline.quantity or 1) * qty_mult
+                existing = by_item.get(kline.item_id.id)
+                if not existing:
+                    commands.append((0, 0, {
+                        'item_id': kline.item_id.id,
+                        'quantity': req_qty,
+                        'kit_id': loan.kit_id.id,
+                    }))
+                elif existing.quantity < req_qty or not existing.kit_id:
+                    commands.append((1, existing.id, {
+                        'quantity': max(existing.quantity, req_qty),
+                        'kit_id': loan.kit_id.id,
+                    }))
+            if commands:
+                loan.write({'line_ids': commands})
+
+    def action_ai_suggest(self):
+        """Dùng Gemini AI gợi ý Combo Kit / thiết bị lẻ phù hợp với Mục đích sử dụng."""
+        self.ensure_one()
+        if self.state != 'draft':
+            raise UserError(_('Chỉ có thể dùng AI gợi ý khi phiếu ở trạng thái Nháp!'))
+
+        result = self.env['equipment.ai.service'].suggest_loan_equipment(
+            purpose=self.purpose,
+            branch_id=self.branch_id.id if self.branch_id else None,
+            date_from=self.date_from,
+            date_to=self.date_to,
+        )
+
+        vals = {
+            'ai_suggestion_note': result.get('reason') or _('AI đã chọn thiết bị phù hợp theo mục đích sử dụng.'),
+        }
+        commands = [(5, 0, 0)]
+        added_item_ids = set()
+
+        kit_id = result.get('kit_id')
+        if kit_id:
+            kit = self.env['equipment.kit'].browse(int(kit_id))
+            if kit.exists() and (not self.branch_id or kit.branch_id == self.branch_id):
+                vals['kit_id'] = kit.id
+                vals['kit_qty'] = 1
+                if not self.branch_id:
+                    vals['branch_id'] = kit.branch_id.id
+                for kline in kit.line_ids:
+                    if kline.item_id and kline.item_id.id not in added_item_ids:
+                        commands.append((0, 0, {
+                            'item_id': kline.item_id.id,
+                            'quantity': kline.quantity or 1,
+                            'kit_id': kit.id,
+                        }))
+                        added_item_ids.add(kline.item_id.id)
+        else:
+            vals['kit_id'] = False
+
+        for entry in (result.get('extra_items') or []):
+            if not isinstance(entry, dict) or not entry.get('item_id'):
+                continue
+            item = self.env['equipment.item'].browse(int(entry['item_id']))
+            if not item.exists() or item.id in added_item_ids:
+                continue
+            if self.branch_id and item.branch_id != self.branch_id:
+                continue
+            if not item.allow_single_loan:
+                continue
+            qty = max(1, int(entry.get('quantity') or 1))
+            if item.tracking_mode == 'serial':
+                qty = 1
+            commands.append((0, 0, {
+                'item_id': item.id,
+                'quantity': qty,
+            }))
+            added_item_ids.add(item.id)
+
+        if len(commands) > 1:
+            vals['line_ids'] = commands
+        self.write(vals)
 
     def _get_kit_missing_reasons(self, kit):
         self.ensure_one()
@@ -603,6 +745,7 @@ class EquipmentLoan(models.Model):
                         % (kit.name, ', '.join(reasons))
                     )
 
+    # 7. Quy trình xử lý phiếu: Gửi duyệt -> Duyệt (tạo phí liên chi nhánh nếu có) -> Bàn giao -> Nhận trả / Hủy
     def action_submit(self):
         self.check_access_rights('write')
         self.check_access_rule('write')
@@ -830,6 +973,7 @@ class EquipmentLoan(models.Model):
             },
         }
 
+    # 8. Cron định kỳ kiểm tra sắp đến hạn (24h), chuyển Quá hạn và leo thang cảnh báo lên Quản lý chi nhánh
     @api.model
     def _cron_check_loan_deadlines(self):
         """Cron chạy hàng ngày: nhắc trước hạn, chuyển quá hạn, và cảnh báo quản lý."""
@@ -949,12 +1093,25 @@ class EquipmentLoanLine(models.Model):
     _name = 'equipment.loan.line'
     _description = 'Chi tiết thiết bị mượn'
 
+    # Đảm bảo mỗi thiết bị chỉ xuất hiện 1 dòng trên cùng một phiếu mượn
     _sql_constraints = [
         ('loan_item_uniq', 'unique(loan_id, item_id)', 'Mỗi thiết bị chỉ được chọn 1 dòng trên cùng một phiếu mượn!'),
     ]
 
     loan_id = fields.Many2one('equipment.loan', string='Phiếu mượn', required=True, ondelete='cascade')
     kit_id = fields.Many2one('equipment.kit', string='Thuộc bộ', readonly=True)
+    is_kit_required = fields.Boolean(
+        string='Bắt buộc theo bộ',
+        compute='_compute_is_kit_required',
+    )
+    kit_role = fields.Selection(
+        [
+            ('required', 'Bắt buộc (Combo)'),
+            ('extra', 'Mượn thêm'),
+        ],
+        string='Phân loại',
+        compute='_compute_is_kit_required',
+    )
     item_id = fields.Many2one('equipment.item', string='Thiết bị', required=True)
     category_id = fields.Many2one(
         related='item_id.category_id',
@@ -988,6 +1145,18 @@ class EquipmentLoanLine(models.Model):
         readonly=True,
     )
     quantity = fields.Integer(string='Số lượng', default=1, required=True)
+
+    @api.depends('kit_id', 'item_id', 'loan_id.kit_id', 'loan_id.kit_id.line_ids.item_id')
+    def _compute_is_kit_required(self):
+        for line in self:
+            kit = line.kit_id or line.loan_id.kit_id
+            required = bool(
+                kit and line.item_id and (
+                    line.kit_id or line.item_id in kit.line_ids.mapped('item_id')
+                )
+            )
+            line.is_kit_required = required
+            line.kit_role = 'required' if required else 'extra'
 
     def action_open_loan(self):
         """Mở form Phiếu mượn để xem chi tiết tiến độ luồng xử lý."""

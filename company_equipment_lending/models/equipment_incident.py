@@ -12,6 +12,7 @@ class EquipmentIncident(models.Model):
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'create_date desc, id desc'
 
+    # 1. Thông tin định danh, thiết bị & người chịu trách nhiệm sự cố
     name = fields.Char(
         string='Mã sự cố',
         required=True,
@@ -47,6 +48,7 @@ class EquipmentIncident(models.Model):
         string='Người chịu trách nhiệm',
         tracking=True,
     )
+    # 2. Phân loại sự cố, mức độ, phí trả muộn & chi phí sửa chữa / đền bù
     incident_type = fields.Selection(
         [
             ('damage', 'Hư hỏng'),
@@ -166,6 +168,7 @@ class EquipmentIncident(models.Model):
         for inc in self:
             inc.remaining_amount = max(0.0, (inc.estimated_cost or 0.0) - (inc.paid_amount or 0.0))
 
+    # 3. Sinh nội dung chuyển khoản chuẩn (INCYYYYXXXX) & dựng mã VietQR động
     @api.depends('name')
     def _compute_payment_reference(self):
         for inc in self:
@@ -263,6 +266,7 @@ class EquipmentIncident(models.Model):
         for inc in self:
             inc.requires_payment = inc.incident_type in ('damage', 'loss', 'late_return', 'inter_branch') or (inc.estimated_cost or 0.0) > 0
 
+    # 4. Tự động tính tổng tiền phạt hỏng/mất + phí trả muộn khi đổi loại/mức độ/thiết bị
     def _calc_loss_penalty_total(self):
         """Tính tổng phí hỏng/mất của các thiết bị cộng thêm phí trả muộn (nếu có)."""
         self.ensure_one()
@@ -325,6 +329,7 @@ class EquipmentIncident(models.Model):
             if not self.responsible_user_id and self.item_id.current_holder_id:
                 self.responsible_user_id = self.item_id.current_holder_id
 
+    # 5. Khi tạo/ghi sự cố: tự sinh mã INC, tính chi phí dự kiến và chuyển thiết bị sang Bảo trì (trừ trả muộn & phí liên chi nhánh)
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
@@ -358,6 +363,7 @@ class EquipmentIncident(models.Model):
                         super(EquipmentIncident, inc).write({'estimated_cost': total})
         return res
 
+    # 6. Luồng chuyển trạng thái xử lý sự cố: Xác minh -> Đã khắc phục -> Đóng sự cố
     def action_investigate(self):
         self.write({'state': 'investigating'})
 
@@ -440,6 +446,7 @@ class EquipmentIncident(models.Model):
                 'target': 'current',
             }
 
+    # 7. Luồng thanh toán: Người mượn báo đã chuyển khoản / Quản lý xác nhận / Webhook tự động gạch nợ & đẩy realtime
     def action_submit_payment_proof(self):
         user = self.env.user
         is_manager = user.has_group('company_equipment_lending.group_equipment_branch_manager')

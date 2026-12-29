@@ -9,6 +9,7 @@ class EquipmentExportReportWizard(models.TransientModel):
     _name = 'equipment.export.report.wizard'
     _description = 'Wizard Xuất báo cáo Excel mượn trả & sự cố'
 
+    # 1. Tham số lọc thời gian & chi nhánh xuất báo cáo Excel
     date_from = fields.Date(
         string='Từ ngày',
         required=True,
@@ -21,6 +22,7 @@ class EquipmentExportReportWizard(models.TransientModel):
     )
     branch_id = fields.Many2one('equipment.branch', string='Chi nhánh (tất cả nếu bỏ trống)')
 
+    # 2. Kiểm tra ngày hợp lệ và điều hướng tải file từ controller /export_excel
     def action_export_excel(self):
         self.ensure_one()
         if self.date_to < self.date_from:

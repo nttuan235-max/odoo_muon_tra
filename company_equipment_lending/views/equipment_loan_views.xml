@@ -73,6 +73,8 @@
             <form string="Phiếu mượn thiết bị" class="o_eq_form">
                 <header>
                     <button name="action_submit" string="Gửi duyệt" type="object" class="btn-primary" attrs="{'invisible': [('state', '!=', 'draft')]}"/>
+                    <button name="action_ai_suggest" string="AI Gợi ý thiết bị" type="object" icon="fa-magic" class="btn-info" attrs="{'invisible': [('state', '!=', 'draft')]}"/>
+                    <button name="action_restore_kit_lines" string="Khôi phục đủ bộ" type="object" class="btn-warning" attrs="{'invisible': ['|', ('state', '!=', 'draft'), ('kit_id', '=', False)]}"/>
                     <button name="action_approve" string="Duyệt phiếu" type="object" class="btn-primary" attrs="{'invisible': [('state', '!=', 'submitted')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
                     <button name="action_reject" string="Từ chối" type="object" class="btn-danger" attrs="{'invisible': [('state', '!=', 'submitted')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
                     <button name="action_open_handover_wizard" string="Bàn giao thiết bị" type="object" class="btn-primary" attrs="{'invisible': [('state', '!=', 'approved')]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
@@ -147,6 +149,7 @@
                                     <field name="kit_qty" attrs="{'invisible': [('kit_id', '=', False)], 'readonly': [('state', '!=', 'draft')]}"/>
                                     <field name="inter_branch_fee" attrs="{'invisible': [('is_inter_branch', '=', False)]}"/>
                                     <field name="purpose" placeholder="VD: Phục vụ họp khách hàng / đi công tác..." attrs="{'readonly': [('state', 'not in', ['draft', 'submitted'])]}"/>
+                                    <field name="ai_suggestion_note" attrs="{'invisible': [('ai_suggestion_note', '=', False)]}"/>
                                 </group>
                             </div>
                         </div>
@@ -173,9 +176,11 @@
                         <notebook>
                         <page string="Thiết bị mượn" name="lines">
                             <field name="line_ids" attrs="{'readonly': [('state', '!=', 'draft')]}">
-                                <tree editable="bottom">
+                                <tree editable="bottom" decoration-info="is_kit_required" decoration-bf="is_kit_required">
+                                    <field name="is_kit_required" invisible="1"/>
                                     <field name="item_id" widget="equipment_loan_item_m2o" domain="[('branch_id', '=?', parent.branch_id), ('state', 'not in', ['maintenance', 'retired']), ('has_overdue_loan', '=', False)]" options="{'no_create': True}"/>
-                                    <field name="kit_id" optional="show"/>
+                                    <field name="kit_role" widget="badge" decoration-primary="kit_role == 'required'" decoration-muted="kit_role == 'extra'" attrs="{'column_invisible': [('parent.kit_id', '=', False)]}"/>
+                                    <field name="kit_id" optional="hide" force_save="1"/>
                                     <field name="tracking_mode" optional="hide"/>
                                     <field name="available_qty" readonly="1"/>
                                     <field name="quantity" attrs="{'readonly': [('tracking_mode', '=', 'serial')]}"/>

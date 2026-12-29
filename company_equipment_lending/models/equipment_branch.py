@@ -13,6 +13,7 @@ class EquipmentVietqrBank(models.Model):
     _description = 'Danh mục ngân hàng VietQR'
     _order = 'short_name, name'
 
+    # Danh mục ngân hàng/ví điện tử chuẩn VietQR phục vụ dropdown tìm kiếm
     name = fields.Char(string='Tên đầy đủ', required=True)
     short_name = fields.Char(string='Tên viết tắt', required=True)
     code = fields.Char(string='Mã ngân hàng', required=True)
@@ -23,6 +24,7 @@ class EquipmentVietqrBank(models.Model):
         ('bin_uniq', 'unique(bin)', 'Mã BIN ngân hàng phải là duy nhất!'),
     ]
 
+    # Hiển thị dạng [MÃ] Tên viết tắt (BIN) và hỗ trợ tìm kiếm theo tên/mã/BIN
     def name_get(self):
         return [(rec.id, f'[{rec.code}] {rec.short_name} ({rec.bin})') for rec in self]
 
@@ -46,6 +48,7 @@ class EquipmentBranch(models.Model):
     _description = 'Chi nhánh quản lý thiết bị'
     _order = 'name'
 
+    # 1. Thông tin cơ bản, quản lý kho & cấu hình vận chuyển liên chi nhánh
     name = fields.Char(string='Tên chi nhánh', required=True)
     code = fields.Char(string='Mã chi nhánh', required=True)
     address = fields.Text(string='Địa chỉ')
@@ -72,6 +75,7 @@ class EquipmentBranch(models.Model):
         'equipment_branch_id',
         string='Nhân viên công tác tại chi nhánh',
     )
+    # 2. Cấu hình tài khoản ngân hàng nhận phí đền bù / liên chi nhánh qua VietQR
     bank_id = fields.Many2one(
         'equipment.vietqr.bank',
         string='Ngân hàng (VietQR)',
@@ -96,6 +100,7 @@ class EquipmentBranch(models.Model):
         ('code_uniq', 'unique(code)', 'Mã chi nhánh phải là duy nhất!'),
     ]
 
+    # 3. Kiểm tra định dạng số tài khoản, tra cứu tên chủ TK qua API VietQR & sinh ảnh QR xem trước
     @api.constrains('bank_account_no')
     def _check_bank_account_no(self):
         for branch in self:
@@ -190,6 +195,7 @@ class EquipmentBranch(models.Model):
                 '</div>'
             )
 
+    # 4. Tự động đồng bộ bank_id <-> bank_bin khi tạo/cập nhật chi nhánh
     def _sync_bank_vals(self, vals):
         Bank = self.env['equipment.vietqr.bank'].sudo()
         if vals.get('bank_id') and 'bank_bin' not in vals:
@@ -221,6 +227,7 @@ class EquipmentBranch(models.Model):
 class ResUsers(models.Model):
     _inherit = 'res.users'
 
+    # Mở rộng người dùng: gắn chi nhánh công tác mặc định & cho phép tự sửa trong Preferences
     equipment_branch_id = fields.Many2one(
         'equipment.branch',
         string='Chi nhánh công tác',

@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 from datetime import timedelta
+from unittest.mock import patch
 
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import Form, TransactionCase, tagged
 
 
 @tagged('post_install', '-at_install')
@@ -787,9 +788,76 @@ class TestLoanWorkflow(TransactionCase):
         with self.assertRaises(ValidationError):
             kit_loan.action_submit()
 
-        # 3. Đưa thiết bị về Sẵn sàng -> mượn trọn bộ thành công
+        # 3. Đưa thiết bị về Sẵn sàng -> mượn trọn bộ thành công (kể cả qua Form UI)
         mic.action_set_available()
         self.assertFalse(kit_loan.kit_missing_warning)
         kit_loan.action_submit()
         kit_loan.action_approve()
         self.assertEqual(kit_loan.state, 'approved')
+
+        with Form(self.env['equipment.loan'].with_user(self.user_borrower).with_context(
+            default_branch_id=self.branch.id,
+            default_kit_id=kit.id,
+        )) as f:
+            f.date_from = today + timedelta(days=7)
+            f.date_to = today + timedelta(days=8)
+            # Thử xóa 1 dòng của bộ trên Form -> hệ thống tự khôi phục lại đủ 2 dòng
+            f.line_ids.remove(0)
+            self.assertEqual(len(f.line_ids), 2)
+            ui_loan = f.save()
+        self.assertEqual(len(ui_loan.line_ids), 2)
+        self.assertTrue(all(l.kit_id == kit for l in ui_loan.line_ids))
+        ui_loan.action_submit()
+        self.assertEqual(ui_loan.state, 'submitted')
+
+    def test_18_gemini_ai_suggest_and_chat_mocked(self):
+        """Kiểm tra AI Gợi ý thiết bị trên phiếu nháp và Chatbot AI (mock Gemini API)."""
+        kit = self.env['equipment.kit'].create({
+            'name': 'Bộ Trình Chiếu AI Test',
+            'branch_id': self.branch.id,
+            'line_ids': [(0, 0, {'item_id': self.laptop.id, 'quantity': 1})],
+        })
+        today = fields.Date.today()
+        loan = self.env['equipment.loan'].create({
+            'borrower_id': self.user_borrower.id,
+            'branch_id': self.branch.id,
+            'date_from': today + timedelta(days=2),
+            'date_to': today + timedelta(days=3),
+            'purpose': 'Thuyết trình sản phẩm với khách hàng',
+        })
+        mock_suggest = {
+            'kit_id': kit.id,
+            'extra_items': [{'item_id': self.cable.id, 'quantity': 2}],
+            'reason': 'Đề xuất Bộ Trình Chiếu kèm 2 cáp HDMI cho buổi thuyết trình.',
+        }
+        with patch.object(type(self.env['equipment.ai.service']), '_call_gemini', return_value=mock_suggest):
+            loan.action_ai_suggest()
+
+        self.assertEqual(loan.kit_id, kit)
+        self.assertEqual(len(loan.line_ids), 2)
+        self.assertIn('Đề xuất Bộ Trình Chiếu', loan.ai_suggestion_note)
+
+        mock_chat = {
+            'reply': 'Hiện có sẵn Bộ Trình Chiếu AI Test tại chi nhánh.',
+            'draft_action': {
+                'branch_id': self.branch.id,
+                'kit_id': kit.id,
+                'item_id': None,
+                'date_from': str(today + timedelta(days=2)),
+                'date_to': str(today + timedelta(days=3)),
+                'purpose': 'Thuyết trình',
+            },
+        }
+        with patch.object(type(self.env['equipment.ai.service']), '_call_gemini', return_value=mock_chat):
+            chat_res = self.env['equipment.ai.service'].chat_assistant('Hôm nay có bộ nào rảnh?')
+        self.assertEqual(chat_res['reply'], mock_chat['reply'])
+        self.assertEqual(chat_res['draft_action']['kit_id'], kit.id)
+
+        # Kiểm tra tắt AI thủ công -> chặn gọi Gemini
+        ai_svc = self.env['equipment.ai.service']
+        ai_svc.set_ai_enabled(False)
+        self.assertFalse(ai_svc.is_ai_enabled())
+        with self.assertRaises(UserError):
+            ai_svc.chat_assistant('Test khi đã tắt AI')
+        ai_svc.set_ai_enabled(True)
+        self.assertTrue(ai_svc.is_ai_enabled())

@@ -7,6 +7,7 @@ class EquipmentReturnWizard(models.TransientModel):
     _name = 'equipment.return.wizard'
     _description = 'Wizard Nhận trả thiết bị'
 
+    # 1. Thông tin phiếu mượn, thời điểm nhận trả & danh sách thiết bị kiểm tra lúc trả
     loan_id = fields.Many2one('equipment.loan', string='Phiếu mượn', required=True)
     borrower_id = fields.Many2one(related='loan_id.borrower_id', string='Người mượn', readonly=True)
     return_date = fields.Datetime(string='Thời điểm nhận trả', default=fields.Datetime.now, required=True)
@@ -17,6 +18,7 @@ class EquipmentReturnWizard(models.TransientModel):
         string='Checklist tình trạng nhận trả',
     )
 
+    # 2. Nạp sẵn các dòng thiết bị (kèm tình trạng/ảnh user đã gửi trước đó nếu có)
     @api.model
     def default_get(self, fields_list):
         res = super().default_get(fields_list)
@@ -36,9 +38,12 @@ class EquipmentReturnWizard(models.TransientModel):
             res['line_ids'] = lines
         return res
 
+    # 3. Xác nhận nhận trả thiết bị
     def action_confirm_return(self):
         self.ensure_one()
         loan = self.loan_id
+
+        # 3.1. Kiểm tra quyền quản lý chi nhánh & trạng thái phiếu hợp lệ
         loan._check_branch_manager_permission()
         if loan.state not in ('return_requested', 'borrowed', 'overdue'):
             raise UserError(_('Chỉ có thể xác nhận nhận trả cho phiếu đang mượn, quá hạn hoặc chờ xác nhận trả!'))
@@ -48,6 +53,7 @@ class EquipmentReturnWizard(models.TransientModel):
             'company_equipment_lending.mail_template_incident_reported', raise_if_not_found=False
         )
 
+        # 3.2. Lưu kết quả kiểm tra lúc trả vào từng dòng phiếu mượn
         for wline in self.line_ids:
             has_issue = wline.condition in ('damaged', 'lost')
             wline.loan_line_id.write({
@@ -57,6 +63,7 @@ class EquipmentReturnWizard(models.TransientModel):
                 'has_issue': has_issue,
             })
 
+        # 3.3. Đánh dấu phiếu Đã trả; nếu trả sớm hơn hạn dự kiến thì rút ngắn date_to để giải phóng lịch
         loan_vals = {
             'state': 'returned',
             'actual_return_date': self.return_date,
@@ -68,9 +75,11 @@ class EquipmentReturnWizard(models.TransientModel):
         loan.write(loan_vals)
         loan.activity_feedback(['mail.mail_activity_data_todo', 'mail.mail_activity_data_warning'])
 
+        # 3.4. Thu hồi trạng thái đang giữ trên từng thiết bị và phân loại các dòng hỏng/mất
         issue_lines = []
         item_vals_map = {}
 
+        # 3.2. Lưu kết quả kiểm tra lúc trả vào từng dòng phiếu mượn
         for wline in self.line_ids:
             item = wline.item_id
             has_issue = wline.condition in ('damaged', 'lost')
@@ -94,6 +103,7 @@ class EquipmentReturnWizard(models.TransientModel):
                 if item.state == 'borrowed' and item.borrowed_qty == 0:
                     item_vals['state'] = 'available'
 
+        # 3.5. Tính phí trả muộn (nếu trả thực tế > hạn trả dự kiến)
         late_days = 0
         if return_day and loan.date_to and return_day > loan.date_to:
             late_days = (return_day - loan.date_to).days
@@ -103,6 +113,7 @@ class EquipmentReturnWizard(models.TransientModel):
                 if wl.item_id.late_fee_per_day > 0:
                     total_late_fee += wl.item_id.late_fee_per_day * (wl.quantity or 1) * late_days
 
+        # 3.6. Nếu có hư hỏng/mất mát hoặc phí trả muộn -> gộp tạo 1 Biên bản sự cố duy nhất
         if issue_lines or total_late_fee > 0:
             cond_labels = dict(self.line_ids[0]._fields['condition'].selection) if self.line_ids else {}
             target_lines = issue_lines if issue_lines else list(self.line_ids)
@@ -183,6 +194,7 @@ class EquipmentReturnWizard(models.TransientModel):
                     ),
                 )
 
+        # 3.7. Cập nhật trạng thái thiết bị, ghi Chatter và mở popup Biên bản sự cố (nếu có)
         for item_id, vals in item_vals_map.items():
             if vals:
                 self.env['equipment.item'].browse(item_id).write(vals)
@@ -224,6 +236,7 @@ class EquipmentReturnWizardLine(models.TransientModel):
     _name = 'equipment.return.wizard.line'
     _description = 'Chi tiết nhận trả thiết bị'
 
+    # Chi tiết từng dòng thiết bị trong wizard nhận trả (hiển thị kèm tình trạng lúc giao để đối chiếu)
     wizard_id = fields.Many2one('equipment.return.wizard', required=True, ondelete='cascade')
     loan_line_id = fields.Many2one('equipment.loan.line', required=True)
     item_id = fields.Many2one('equipment.item', string='Thiết bị', required=True)

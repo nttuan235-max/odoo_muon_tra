@@ -7,6 +7,7 @@ class EquipmentReturnRequestWizard(models.TransientModel):
     _name = 'equipment.return.request.wizard'
     _description = 'Wizard Người mượn gửi yêu cầu trả thiết bị'
 
+    # 1. Thông tin phiếu mượn, ghi chú & danh sách thiết bị gửi trả
     loan_id = fields.Many2one('equipment.loan', string='Phiếu mượn', required=True)
     borrower_id = fields.Many2one(related='loan_id.borrower_id', string='Người mượn', readonly=True)
     note = fields.Text(string='Ghi chú khi gửi trả')
@@ -16,6 +17,7 @@ class EquipmentReturnRequestWizard(models.TransientModel):
         string='Tình trạng & ảnh thiết bị trả',
     )
 
+    # 2. Nạp sẵn các dòng thiết bị từ phiếu mượn vào wizard gửi yêu cầu trả
     @api.model
     def default_get(self, fields_list):
         res = super().default_get(fields_list)
@@ -35,6 +37,7 @@ class EquipmentReturnRequestWizard(models.TransientModel):
             res['line_ids'] = lines
         return res
 
+    # 3. Xác nhận gửi yêu cầu trả: lưu ảnh/tình trạng, đổi trạng thái phiếu và tạo activity cho quản lý
     def action_submit_return_request(self):
         self.ensure_one()
         loan = self.loan_id
@@ -75,6 +78,7 @@ class EquipmentReturnRequestWizardLine(models.TransientModel):
     _name = 'equipment.return.request.wizard.line'
     _description = 'Chi tiết yêu cầu trả thiết bị'
 
+    # Chi tiết từng dòng thiết bị trong wizard gửi yêu cầu trả
     wizard_id = fields.Many2one('equipment.return.request.wizard', required=True, ondelete='cascade')
     loan_line_id = fields.Many2one('equipment.loan.line', required=True)
     item_id = fields.Many2one('equipment.item', string='Thiết bị', required=True)

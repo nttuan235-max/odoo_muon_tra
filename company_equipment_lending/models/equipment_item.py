@@ -11,6 +11,7 @@ class EquipmentItem(models.Model):
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'code, name'
 
+    # 1. Thông tin định danh, phân loại, chi nhánh & cấu hình tiền phạt thiết bị
     name = fields.Char(string='Tên thiết bị', required=True, tracking=True)
     code = fields.Char(
         string='Mã tài sản',
@@ -174,6 +175,7 @@ class EquipmentItem(models.Model):
         ('total_qty_non_negative', 'CHECK(total_qty >= 0)', 'Tổng số lượng phải lớn hơn hoặc bằng 0!'),
     ]
 
+    # 2. Tự động nạp thông số kỹ thuật mẫu khi chọn/đồng bộ Loại thiết bị
     @api.onchange('category_id')
     def _onchange_category_id_specs(self):
         if not self.category_id:
@@ -259,6 +261,7 @@ class EquipmentItem(models.Model):
                         _('Số Serial "%s" đã tồn tại trên thiết bị "%s"!') % (item.serial_number, dup.display_name)
                     )
 
+    # 3. Tính toán tồn khả dụng thực tế & trạng thái theo ngày chọn trên lịch
     @api.depends(
         'total_qty', 'state', 'tracking_mode',
         'loan_line_ids.quantity', 'loan_line_ids.loan_id.state',
@@ -327,21 +330,25 @@ class EquipmentItem(models.Model):
             else:
                 item.upcoming_booking_info = False
 
+    # 3. Tính toán tồn khả dụng thực tế & trạng thái theo ngày chọn trên lịch
     @api.depends('model_3d')
     def _compute_has_model_3d(self):
         for item in self:
             item.has_model_3d = bool(item.model_3d)
 
+    # 3. Tính toán tồn khả dụng thực tế & trạng thái theo ngày chọn trên lịch
     @api.depends('loan_line_ids')
     def _compute_loan_count(self):
         for item in self:
             item.loan_count = len(item.loan_line_ids)
 
+    # 3. Tính toán tồn khả dụng thực tế & trạng thái theo ngày chọn trên lịch
     @api.depends('incident_ids')
     def _compute_incident_count(self):
         for item in self:
             item.incident_count = len(item.incident_ids)
 
+    # 4. Tính số lượng khả dụng trong khoảng [date_from, date_to] (tính cả thời gian vận chuyển liên chi nhánh)
     def get_available_qty_for_period(self, date_from, date_to, exclude_loan_id=None):
         """Tính số lượng khả dụng của thiết bị trong khoảng [date_from, date_to].
         Phiếu đã giao nhưng chưa trả (borrowed/overdue/return_requested) sẽ chiếm chỗ ít nhất tới hôm nay.
@@ -368,6 +375,7 @@ class EquipmentItem(models.Model):
                 booked_qty += line.quantity
         return max(0, self.total_qty - self.maintenance_qty - booked_qty)
 
+    # 5. Các nút chuyển trạng thái thiết bị (Sẵn sàng / Bảo trì / Thanh lý) & Mượn nhanh / Xem 3D / Lịch
     def action_set_available(self):
         Incident = self.env['equipment.incident'].sudo()
         today = fields.Date.context_today(self)
@@ -556,6 +564,7 @@ class EquipmentItemSpecValue(models.Model):
     _description = 'Giá trị thông số chi tiết thiết bị'
     _order = 'sequence, id'
 
+    # Từng dòng thông số kỹ thuật động của một thiết bị cụ thể
     item_id = fields.Many2one('equipment.item', string='Thiết bị', required=True, ondelete='cascade')
     spec_line_id = fields.Many2one('equipment.category.spec.line', string='Thuộc tính mẫu', ondelete='set null')
     sequence = fields.Integer(string='Thứ tự', default=10)

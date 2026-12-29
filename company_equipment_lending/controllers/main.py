@@ -14,11 +14,13 @@ from odoo.http import request
 
 class EquipmentLendingReportController(http.Controller):
 
+    # 1. API xuất báo cáo Excel (.xlsx) gồm 2 sheet: Lịch sử mượn-trả & Thống kê sự cố
     @http.route('/company_equipment_lending/export_excel', type='http', auth='user')
     def export_equipment_excel(self, date_from=None, date_to=None, branch_id=None, **kwargs):
         output = io.BytesIO()
         workbook = xlsxwriter.Workbook(output, {'in_memory': True})
 
+        # Định dạng tiêu đề, ô dữ liệu và số tiền trong file Excel
         header_fmt = workbook.add_format({
             'bold': True,
             'bg_color': '#1F4E78',
@@ -31,6 +33,7 @@ class EquipmentLendingReportController(http.Controller):
         money_fmt = workbook.add_format({'border': 1, 'num_format': '#,##0', 'valign': 'vcenter'})
         title_fmt = workbook.add_format({'bold': True, 'font_size': 13})
 
+        # Lọc dữ liệu theo khoảng ngày và chi nhánh (nếu có truyền lên)
         loan_domain = []
         incident_domain = []
         if date_from:
@@ -97,6 +100,7 @@ class EquipmentLendingReportController(http.Controller):
             ws2.write(row_idx, 7, inc.estimated_cost or 0.0, money_fmt)
             ws2.write(row_idx, 8, inc_state_map.get(inc.state, inc.state), cell_fmt)
 
+        # Đóng workbook và trả về response tải file .xlsx
         workbook.close()
         output.seek(0)
         filename = f"Bao_cao_thiet_bi_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
@@ -108,6 +112,7 @@ class EquipmentLendingReportController(http.Controller):
             ],
         )
 
+    # 2. API phục vụ file mô hình 3D (.glb) cho widget model_viewer_3d trên trình duyệt
     @http.route('/company_equipment_lending/model_3d/<int:item_id>', type='http', auth='user')
     def get_equipment_model_3d(self, item_id, **kwargs):
         item = request.env['equipment.item'].browse(item_id)
@@ -123,6 +128,7 @@ class EquipmentLendingReportController(http.Controller):
             ],
         )
 
+    # 3. Webhook công khai nhận biến động số dư ngân hàng (SePay / Casso / PayOS) để đối soát VietQR
     @http.route(
         '/company_equipment_lending/payment/webhook',
         type='http',
@@ -138,6 +144,7 @@ class EquipmentLendingReportController(http.Controller):
         - Casso: `secure-token: <token>`
         - Custom/PayOS: `X-Webhook-Token: <token>` hoặc query `?token=<token>`
         """
+        # Đọc và kiểm tra token bảo mật webhook bằng so sánh hằng thời gian (hmac.compare_digest)
         expected_token = (
             request.env['ir.config_parameter']
             .sudo()
@@ -165,6 +172,7 @@ class EquipmentLendingReportController(http.Controller):
                 headers=[('Content-Type', 'application/json')],
             )
 
+        # Phân tích JSON body gửi từ cổng thanh toán
         try:
             raw_body = request.httprequest.get_data(as_text=True) or '{}'
             payload = json.loads(raw_body)
@@ -194,6 +202,7 @@ class EquipmentLendingReportController(http.Controller):
                 'direction': direction,
             })
 
+        # Khớp mã sự cố (INC/YYYY/XXXX) trong nội dung chuyển khoản và gạch nợ tự động
         Incident = request.env['equipment.incident'].sudo()
         matched = []
         for tx in transactions:
@@ -222,3 +231,43 @@ class EquipmentLendingReportController(http.Controller):
             status=200,
             headers=[('Content-Type', 'application/json')],
         )
+
+    # 4. API JSON cho Chatbot Trợ lý AI (Systray OWL) tra cứu tồn kho & tạo nháp phiếu mượn
+    @http.route('/company_equipment_lending/ai/status', type='json', auth='user')
+    def equipment_ai_status(self, **kwargs):
+        ai_service = request.env['equipment.ai.service']
+        is_admin = request.env.user.has_group('company_equipment_lending.group_equipment_admin')
+        return {
+            'ai_enabled': ai_service.is_ai_enabled(),
+            'is_admin': is_admin,
+        }
+
+    @http.route('/company_equipment_lending/ai/toggle', type='json', auth='user')
+    def equipment_ai_toggle(self, enabled=None, **kwargs):
+        if not request.env.user.has_group('company_equipment_lending.group_equipment_admin'):
+            return {'ok': False, 'error': 'Chỉ Quản trị viên mới có quyền bật/tắt Trợ lý AI.'}
+        ai_service = request.env['equipment.ai.service']
+        new_state = (not ai_service.is_ai_enabled()) if enabled is None else bool(enabled)
+        ai_service.set_ai_enabled(new_state)
+        return {'ok': True, 'ai_enabled': new_state}
+
+    @http.route('/company_equipment_lending/ai/chat', type='json', auth='user')
+    def equipment_ai_chat(self, message='', history=None, **kwargs):
+        ai_service = request.env['equipment.ai.service']
+        try:
+            res = ai_service.chat_assistant(
+                message=message,
+                history=history or [],
+            )
+            return {
+                'ok': True,
+                'reply': res.get('reply', ''),
+                'draft_action': res.get('draft_action'),
+                'ai_enabled': ai_service.is_ai_enabled(),
+            }
+        except Exception as e:
+            return {
+                'ok': False,
+                'error': str(e),
+                'ai_enabled': ai_service.is_ai_enabled(),
+            }

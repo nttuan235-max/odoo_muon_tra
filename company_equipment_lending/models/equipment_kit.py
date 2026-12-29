@@ -9,6 +9,7 @@ class EquipmentKit(models.Model):
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'name'
 
+    # 1. Thông tin định danh Bộ thiết bị (Combo Kit) & chi nhánh sở hữu
     name = fields.Char(string='Tên bộ thiết bị', required=True, tracking=True)
     code = fields.Char(
         string='Mã bộ',
@@ -27,6 +28,7 @@ class EquipmentKit(models.Model):
     image_1920 = fields.Image(string='Ảnh đại diện bộ', max_width=1920, max_height=1920)
     active = fields.Boolean(string='Đang hoạt động', default=True, tracking=True)
     note = fields.Text(string='Mô tả / Ghi chú')
+    # 2. Danh sách thành phần & trạng thái sẵn sàng của cả bộ
     line_ids = fields.One2many(
         'equipment.kit.line',
         'kit_id',
@@ -43,6 +45,7 @@ class EquipmentKit(models.Model):
         compute='_compute_availability',
     )
 
+    # 3. Tính toán xem tất cả món trong bộ có đủ số lượng & sẵn sàng xuất ngay không
     @api.depends(
         'line_ids',
         'line_ids.item_id',
@@ -73,6 +76,7 @@ class EquipmentKit(models.Model):
             kit.is_complete_available = not missing
             kit.missing_summary = ', '.join(missing) if missing else False
 
+    # 4. Tự sinh mã bộ KIT/YYYY/XXXX và kiểm tra các món trong bộ phải cùng chi nhánh
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
@@ -90,6 +94,7 @@ class EquipmentKit(models.Model):
                         % (line.item_id.display_name, line.item_id.branch_id.name, kit.branch_id.name)
                     )
 
+    # 5. Mở nhanh form Phiếu mượn đã điền sẵn Bộ thiết bị này
     def action_quick_borrow_kit(self):
         """Mở nhanh form tạo Phiếu mượn đã chọn sẵn Bộ thiết bị này."""
         self.ensure_one()
@@ -116,6 +121,7 @@ class EquipmentKitLine(models.Model):
         ('kit_item_uniq', 'unique(kit_id, item_id)', 'Mỗi thiết bị chỉ được khai báo 1 dòng trong cùng một bộ!'),
     ]
 
+    # Chi tiết từng thiết bị thành phần thuộc một Bộ thiết bị
     sequence = fields.Integer(string='Thứ tự', default=10)
     kit_id = fields.Many2one('equipment.kit', string='Bộ thiết bị', required=True, ondelete='cascade')
     item_id = fields.Many2one('equipment.item', string='Thiết bị', required=True)

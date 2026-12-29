@@ -53,6 +53,8 @@ Giải pháp quản lý mượn/trả thiết bị nội bộ dùng chung tại 
             'company_equipment_lending/static/src/js/loan_item_m2o_widget.js',
             'company_equipment_lending/static/src/js/loan_realtime_service.js',
             'company_equipment_lending/static/src/js/equipment_slide_panel.js',
+            'company_equipment_lending/static/src/js/equipment_ai_chat.js',
+            'company_equipment_lending/static/src/xml/equipment_ai_chat.xml',
         ],
     },
     'installable': True,

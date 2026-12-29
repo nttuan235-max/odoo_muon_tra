@@ -6,9 +6,10 @@ class EquipmentBookingCalendar(models.Model):
     _name = 'equipment.booking.calendar'
     _description = 'Lịch đặt & mượn thiết bị'
     _rec_name = 'display_label'
-    _auto = False
+    _auto = False  # SQL View chỉ đọc, không tạo bảng vật lý
     _order = 'date_from desc, item_id'
 
+    # Các trường ánh xạ từ SQL View để hiển thị trên Calendar/Tree
     item_id = fields.Many2one('equipment.item', string='Thiết bị', readonly=True)
     serial_number = fields.Char(string='Số Serial', readonly=True)
     category_id = fields.Many2one('equipment.category', string='Loại thiết bị', readonly=True)
@@ -29,6 +30,7 @@ class EquipmentBookingCalendar(models.Model):
     )
     display_label = fields.Char(string='Thiết bị & Serial', readonly=True)
 
+    # Khởi tạo / cập nhật SQL View tổng hợp các dòng phiếu đang giữ chỗ hoặc đang mượn
     def init(self):
         tools.drop_view_if_exists(self.env.cr, self._table)
         self.env.cr.execute("""
