@@ -190,7 +190,7 @@
         <field name="name">equipment.item.kanban</field>
         <field name="model">equipment.item</field>
         <field name="arch" type="xml">
-            <kanban default_group_by="state" js_class="equipment_item_kanban" records_draggable="false" class="o_kanban_small_column" sample="1">
+            <kanban default_group_by="state" js_class="equipment_item_kanban" records_draggable="false" class="o_eq_kanban_wide" sample="1">
                 <field name="id"/>
                 <field name="name"/>
                 <field name="code"/>
@@ -214,12 +214,12 @@
                     <t t-name="kanban-box">
                         <div t-attf-class="oe_kanban_global_click o_eq_kanban_card o_eq_status_#{record.date_status.raw_value}">
                             <div class="o_eq_card_header">
-                                <div class="d-flex align-items-center gap-2">
+                                <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width: 0;">
                                     <img t-if="record.image_1920.raw_value"
                                          t-att-src="kanban_image('equipment.item', 'image_1920', record.id.raw_value)"
                                          alt="Thiết bị"
-                                         class="o_eq_kanban_thumb"/>
-                                    <div>
+                                         class="o_eq_kanban_thumb flex-shrink-0"/>
+                                    <div style="min-width: 0;">
                                         <div class="o_eq_card_title">
                                             <field name="name"/>
                                         </div>
