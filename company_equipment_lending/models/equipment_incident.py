@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
+import math
 import re
 from urllib.parse import quote
 
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
+from odoo.tools import html_escape
 
 
 class EquipmentIncident(models.Model):
@@ -184,7 +186,7 @@ class EquipmentIncident(models.Model):
     def _compute_payment_qr_html(self):
         for inc in self:
             if inc.payment_status == 'paid':
-                ref_txt = f' (Mã GD: <strong>{inc.transaction_ref}</strong>)' if inc.transaction_ref else ''
+                ref_txt = f' (Mã GD: <strong>{html_escape(inc.transaction_ref)}</strong>)' if inc.transaction_ref else ''
                 inc.payment_qr_html = (
                     '<div class="alert alert-success mb-0">'
                     '<i class="fa fa-check-circle me-1"></i> '
@@ -207,7 +209,7 @@ class EquipmentIncident(models.Model):
                 inc.payment_qr_html = (
                     '<div class="alert alert-warning mb-0">'
                     'Chưa cấu hình tài khoản ngân hàng cho chi nhánh '
-                    f'<strong>{branch.name or ""}</strong>. '
+                    f'<strong>{html_escape(branch.name or "")}</strong>. '
                     'Vui lòng vào <em>Cấu hình → Chi nhánh</em> để nhập Mã ngân hàng &amp; Số tài khoản.'
                     '</div>'
                 )
@@ -224,14 +226,14 @@ class EquipmentIncident(models.Model):
             )
             inc.payment_qr_html = (
                 '<div class="d-flex flex-wrap align-items-center gap-4 p-3 border rounded bg-light">'
-                f'<img src="{qr_url}" alt="VietQR" style="max-width: 240px; border-radius: 12px; background: #fff;"/>'
+                f'<img src="{html_escape(qr_url)}" alt="VietQR" style="max-width: 240px; border-radius: 12px; background: #fff;"/>'
                 '<div>'
                 '<div class="fw-bold fs-5 mb-2 text-primary">Quét mã VietQR để thanh toán đền bù</div>'
-                f'<div><strong>Ngân hàng:</strong> {branch.bank_id.display_name or branch.bank_bin}</div>'
-                f'<div><strong>Số tài khoản:</strong> {branch.bank_account_no}</div>'
-                f'<div><strong>Chủ tài khoản:</strong> {branch.bank_account_name or ""}</div>'
+                f'<div><strong>Ngân hàng:</strong> {html_escape(branch.bank_id.display_name or branch.bank_bin)}</div>'
+                f'<div><strong>Số tài khoản:</strong> {html_escape(branch.bank_account_no)}</div>'
+                f'<div><strong>Chủ tài khoản:</strong> {html_escape(branch.bank_account_name or "")}</div>'
                 f'<div><strong>Số tiền còn lại:</strong> <span class="text-danger fw-bold">{amount_int:,} đ</span></div>'
-                f'<div><strong>Nội dung CK (bắt buộc):</strong> <code>{inc.payment_reference}</code></div>'
+                f'<div><strong>Nội dung CK (bắt buộc):</strong> <code>{html_escape(inc.payment_reference or "")}</code></div>'
                 '<div class="text-muted small mt-2">'
                 'Hệ thống tự động cập nhật sang <strong>Đã thanh toán</strong> ngay khi Webhook ngân hàng báo nhận tiền.'
                 '</div>'
@@ -502,6 +504,8 @@ class EquipmentIncident(models.Model):
     def action_simulate_webhook_payment(self):
         """Nút test mô phỏng Webhook ngân hàng báo đã nhận đủ tiền cho biên bản sự cố."""
         self.ensure_one()
+        if not self.env.user.has_group('company_equipment_lending.group_equipment_branch_manager'):
+            raise AccessError(_('Chỉ Quản lý chi nhánh hoặc Quản trị viên mới được phép mô phỏng Webhook thanh toán!'))
         if self.payment_status == 'paid':
             raise UserError(_('Biên bản sự cố này đã được thanh toán đủ!'))
         remaining = max(0.0, (self.estimated_cost or 0.0) - (self.paid_amount or 0.0))
@@ -518,8 +522,11 @@ class EquipmentIncident(models.Model):
     def _process_webhook_payment(self, amount, transaction_ref=None, content=None):
         """Xử lý giao dịch ngân hàng từ Webhook (SePay / Casso / PayOS)."""
         self.ensure_one()
-        amount = float(amount or 0.0)
-        if amount <= 0:
+        try:
+            amount = float(amount or 0.0)
+        except (TypeError, ValueError):
+            return False
+        if not math.isfinite(amount) or amount <= 0:
             return False
         if transaction_ref and self.transaction_ref == transaction_ref:
             return True  # Idempotent: tránh ghi trùng 1 mã giao dịch
@@ -549,8 +556,8 @@ class EquipmentIncident(models.Model):
             ' (Mã GD: %s, Nội dung: %s). Tổng đã nhận: <strong>%s đ</strong>.'
         ) % (
             f'{amount:,.0f}',
-            transaction_ref or 'N/A',
-            content or self.payment_reference or '',
+            html_escape(transaction_ref or 'N/A'),
+            html_escape(content or self.payment_reference or ''),
             f'{new_paid:,.0f}',
         )
         self.sudo().message_post(body=msg)

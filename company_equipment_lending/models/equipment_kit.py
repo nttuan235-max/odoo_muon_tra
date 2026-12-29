@@ -35,6 +35,11 @@ class EquipmentKit(models.Model):
         string='Thiết bị thành phần',
         copy=True,
     )
+    selected_item_ids = fields.Many2many(
+        'equipment.item',
+        compute='_compute_selected_item_ids',
+        string='Thiết bị đã chọn',
+    )
     line_count = fields.Integer(string='Số món', compute='_compute_availability')
     is_complete_available = fields.Boolean(
         string='Đủ bộ sẵn sàng',
@@ -44,6 +49,11 @@ class EquipmentKit(models.Model):
         string='Tình trạng thiếu / bảo trì',
         compute='_compute_availability',
     )
+
+    @api.depends('line_ids.item_id')
+    def _compute_selected_item_ids(self):
+        for kit in self:
+            kit.selected_item_ids = kit.line_ids.mapped('item_id')
 
     # 3. Tính toán xem tất cả món trong bộ có đủ số lượng & sẵn sàng xuất ngay không
     @api.depends(

@@ -4,12 +4,20 @@ import hmac
 import io
 import json
 import re
+import threading
+import time
+from collections import defaultdict, deque
 from datetime import datetime
 
 import xlsxwriter
 
 from odoo import http
 from odoo.http import request
+
+_AI_CHAT_RATE_LOCK = threading.Lock()
+_AI_CHAT_RATE_BUCKETS = defaultdict(deque)
+_AI_CHAT_MAX_REQUESTS = 15
+_AI_CHAT_WINDOW_SECONDS = 60.0
 
 
 class EquipmentLendingReportController(http.Controller):
@@ -18,7 +26,7 @@ class EquipmentLendingReportController(http.Controller):
     @http.route('/company_equipment_lending/export_excel', type='http', auth='user')
     def export_equipment_excel(self, date_from=None, date_to=None, branch_id=None, **kwargs):
         output = io.BytesIO()
-        workbook = xlsxwriter.Workbook(output, {'in_memory': True})
+        workbook = xlsxwriter.Workbook(output, {'in_memory': True, 'strings_to_formulas': False})
 
         # Định dạng tiêu đề, ô dữ liệu và số tiền trong file Excel
         header_fmt = workbook.add_format({
@@ -142,7 +150,7 @@ class EquipmentLendingReportController(http.Controller):
         Xác thực qua header:
         - SePay: `Authorization: Apikey <token>`
         - Casso: `secure-token: <token>`
-        - Custom/PayOS: `X-Webhook-Token: <token>` hoặc query `?token=<token>`
+        - Custom/PayOS: `X-Webhook-Token: <token>`
         """
         # Đọc và kiểm tra token bảo mật webhook bằng so sánh hằng thời gian (hmac.compare_digest)
         expected_token = (
@@ -162,8 +170,6 @@ class EquipmentLendingReportController(http.Controller):
             provided_token = headers.get('secure-token').strip()
         elif headers.get('X-Webhook-Token'):
             provided_token = headers.get('X-Webhook-Token').strip()
-        elif kwargs.get('token'):
-            provided_token = str(kwargs.get('token')).strip()
 
         if not expected_token or not provided_token or not hmac.compare_digest(provided_token, expected_token):
             return request.make_response(
@@ -254,6 +260,19 @@ class EquipmentLendingReportController(http.Controller):
     @http.route('/company_equipment_lending/ai/chat', type='json', auth='user')
     def equipment_ai_chat(self, message='', history=None, **kwargs):
         ai_service = request.env['equipment.ai.service']
+        uid = request.env.user.id
+        now = time.monotonic()
+        with _AI_CHAT_RATE_LOCK:
+            bucket = _AI_CHAT_RATE_BUCKETS[uid]
+            while bucket and (now - bucket[0]) > _AI_CHAT_WINDOW_SECONDS:
+                bucket.popleft()
+            if len(bucket) >= _AI_CHAT_MAX_REQUESTS:
+                return {
+                    'ok': False,
+                    'error': 'Bạn gửi tin nhắn quá nhanh. Vui lòng đợi ít phút rồi thử lại.',
+                    'ai_enabled': ai_service.is_ai_enabled(),
+                }
+            bucket.append(now)
         try:
             res = ai_service.chat_assistant(
                 message=message,

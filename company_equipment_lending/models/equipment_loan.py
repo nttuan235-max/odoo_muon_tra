@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tools import html_escape
 
 
 class EquipmentLoan(models.Model):
@@ -818,7 +819,7 @@ class EquipmentLoan(models.Model):
                 )
             if tpl_approved:
                 tpl_approved.send_mail(loan.id, force_send=False)
-            loan.message_post(body=_('Phiếu mượn đã được duyệt bởi %s.') % self.env.user.name)
+            loan.message_post(body=_('Phiếu mượn đã được duyệt bởi %s.') % html_escape(self.env.user.name))
 
     def action_reject(self):
         self._check_branch_manager_permission()
@@ -827,7 +828,7 @@ class EquipmentLoan(models.Model):
                 raise UserError(_('Chỉ có thể từ chối phiếu ở trạng thái Chờ duyệt.'))
             loan.write({'state': 'cancelled'})
             loan.activity_feedback(['mail.mail_activity_data_todo'])
-            loan.message_post(body=_('Phiếu mượn đã bị từ chối bởi %s.') % self.env.user.name)
+            loan.message_post(body=_('Phiếu mượn đã bị từ chối bởi %s.') % html_escape(self.env.user.name))
 
     def action_open_handover_wizard(self):
         self.ensure_one()
@@ -894,10 +895,15 @@ class EquipmentLoan(models.Model):
             loan.sudo().activity_unlink(['mail.mail_activity_data_todo', 'mail.mail_activity_data_warning'])
 
     def action_reset_draft(self):
+        user = self.env.user
+        is_admin = user.has_group('company_equipment_lending.group_equipment_admin')
+        is_manager = user.has_group('company_equipment_lending.group_equipment_branch_manager')
         for loan in self:
             if loan.state != 'cancelled':
                 raise UserError(_('Chỉ có thể đưa phiếu đã hủy về Nháp!'))
-            loan.write({'state': 'draft'})
+            if loan.borrower_id != user and not is_admin and not (is_manager and user in loan.branch_id.manager_ids):
+                raise AccessError(_('Bạn chỉ có thể đưa phiếu đã hủy của chính mình về Nháp!'))
+            loan.sudo().write({'state': 'draft'})
 
     def action_view_incidents(self):
         self.ensure_one()
@@ -960,7 +966,7 @@ class EquipmentLoan(models.Model):
             self.sudo().write({'last_reminder_datetime': fields.Datetime.now()})
 
         self.message_post(body=_('Đã gửi thông báo nhắc nhở tới %s bởi %s.') % (
-            self.borrower_id.name, self.env.user.name
+            html_escape(self.borrower_id.name), html_escape(self.env.user.name)
         ))
         return {
             'type': 'ir.actions.client',
@@ -1075,7 +1081,7 @@ class EquipmentLoan(models.Model):
                         body=_(
                             '<p>Phiếu mượn %s của nhân viên <b>%s</b> đã quá hạn <b>%s ngày</b> chưa hoàn trả. Vui lòng đôn đốc thu hồi!</p>'
                             '<p><a href="/web#id=%s&amp;model=equipment.loan&amp;view_type=form">👉 Bấm vào đây để mở phiếu mượn</a></p>'
-                        ) % (loan_link, loan.borrower_id.name, overdue_days, loan.id),
+                        ) % (loan_link, html_escape(loan.borrower_id.name), overdue_days, loan.id),
                     )
                 for manager in loan.branch_id.manager_ids:
                     loan.activity_schedule(

@@ -37,7 +37,7 @@ class EquipmentAIService(models.AbstractModel):
                                     break
                 except Exception:
                     pass
-        model_name = (ICP.get_param('company_equipment_lending.ai_model') or 'gemini-2.5-flash').strip()
+        model_name = (ICP.get_param('company_equipment_lending.ai_model') or 'gemini-3.5-flash-lite').strip()
         return api_key, model_name
 
     @api.model

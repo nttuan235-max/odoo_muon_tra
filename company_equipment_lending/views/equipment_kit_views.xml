@@ -108,6 +108,7 @@
                                 <field name="branch_id"/>
                                 <field name="is_complete_available"/>
                                 <field name="active"/>
+                                <field name="selected_item_ids" invisible="1"/>
                             </group>
                             <group>
                                 <field name="note" placeholder="Ghi chú hướng dẫn sử dụng hoặc phụ kiện đi kèm..."/>
@@ -122,12 +123,12 @@
                         <field name="line_ids">
                             <tree editable="bottom">
                                 <field name="sequence" widget="handle"/>
-                                <field name="item_id" domain="[('branch_id', '=', parent.branch_id)]" options="{'no_create': True}"/>
+                                <field name="item_id" domain="[('branch_id', '=', parent.branch_id), ('id', 'not in', parent.selected_item_ids)]" options="{'no_create': True}"/>
                                 <field name="tracking_mode" optional="hide"/>
                                 <field name="item_state" widget="badge" decoration-success="item_state == 'available'" decoration-warning="item_state == 'borrowed'" decoration-danger="item_state == 'maintenance'"/>
                                 <field name="available_qty"/>
                                 <field name="quantity" attrs="{'readonly': [('tracking_mode', '=', 'serial')]}"/>
-                                <field name="allow_single_loan" widget="boolean_toggle" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                                <field name="allow_single_loan" groups="company_equipment_lending.group_equipment_branch_manager"/>
                             </tree>
                         </field>
                     </div>

@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
+from odoo.tools import html_escape
 
 
 class EquipmentVietqrBank(models.Model):
@@ -182,14 +183,18 @@ class EquipmentBranch(models.Model):
                 if branch.bank_verified
                 else '<span class="badge bg-warning text-dark ms-2">Quét thử QR bằng app ngân hàng để đối chiếu tên</span>'
             )
-            recipient_label = branch.bank_account_name or '<em class="text-muted">Chưa nhập / chưa có API Lookup Key</em>'
+            recipient_label = (
+                html_escape(branch.bank_account_name)
+                if branch.bank_account_name
+                else '<em class="text-muted">Chưa nhập / chưa có API Lookup Key</em>'
+            )
             branch.preview_qr_html = (
                 '<div class="d-flex flex-wrap align-items-center gap-3 p-3 border rounded bg-light mt-2">'
-                f'<img src="{qr_url}" alt="VietQR Preview" style="max-width: 170px; border-radius: 10px; background: #fff;"/>'
+                f'<img src="{html_escape(qr_url)}" alt="VietQR Preview" style="max-width: 170px; border-radius: 10px; background: #fff;"/>'
                 '<div>'
                 f'<div class="fw-bold mb-1">Kiểm tra thông tin nhận tiền {badge}</div>'
-                f'<div><strong>Ngân hàng:</strong> {branch.bank_id.display_name or branch.bank_bin}</div>'
-                f'<div><strong>Số tài khoản:</strong> <code>{acc_clean}</code></div>'
+                f'<div><strong>Ngân hàng:</strong> {html_escape(branch.bank_id.display_name or branch.bank_bin)}</div>'
+                f'<div><strong>Số tài khoản:</strong> <code>{html_escape(acc_clean)}</code></div>'
                 f'<div><strong>Tên người nhận:</strong> {recipient_label}</div>'
                 '</div>'
                 '</div>'

@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 class EquipmentItem(models.Model):
@@ -451,6 +451,8 @@ class EquipmentItem(models.Model):
             }
 
     def action_set_retired(self):
+        if not self.env.user.has_group('company_equipment_lending.group_equipment_admin'):
+            raise AccessError(_('Chỉ Quản trị viên thiết bị mới có quyền thanh lý thiết bị!'))
         for item in self:
             if item.borrowed_qty > 0:
                 raise ValidationError(_('Thiết bị đang được mượn, không thể thanh lý.'))

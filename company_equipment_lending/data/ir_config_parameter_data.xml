@@ -7,7 +7,7 @@
         </record>
         <record id="param_equipment_payment_webhook_token" model="ir.config_parameter">
             <field name="key">company_equipment_lending.payment_webhook_token</field>
-            <field name="value">eq_webhook_secret_2026</field>
+            <field name="value"></field>
         </record>
         <record id="param_equipment_ai_api_key" model="ir.config_parameter">
             <field name="key">company_equipment_lending.ai_api_key</field>
@@ -15,7 +15,7 @@
         </record>
         <record id="param_equipment_ai_model" model="ir.config_parameter">
             <field name="key">company_equipment_lending.ai_model</field>
-            <field name="value">gemini-2.5-flash</field>
+            <field name="value">gemini-3.5-flash-lite</field>
         </record>
         <record id="param_equipment_ai_enabled" model="ir.config_parameter">
             <field name="key">company_equipment_lending.ai_enabled</field>

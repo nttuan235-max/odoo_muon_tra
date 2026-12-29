@@ -3,7 +3,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import fields
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import Form, TransactionCase, tagged
 
 
@@ -861,3 +861,45 @@ class TestLoanWorkflow(TransactionCase):
             ai_svc.chat_assistant('Test khi đã tắt AI')
         ai_svc.set_ai_enabled(True)
         self.assertTrue(ai_svc.is_ai_enabled())
+
+    def test_19_user_reset_own_cancelled_loan_to_draft(self):
+        """Người mượn thường có thể đưa phiếu đã hủy của chính mình về Nháp."""
+        today = fields.Date.today()
+        loan = self.env['equipment.loan'].with_user(self.user_borrower).create({
+            'borrower_id': self.user_borrower.id,
+            'branch_id': self.branch.id,
+            'date_from': today + timedelta(days=1),
+            'date_to': today + timedelta(days=2),
+            'line_ids': [(0, 0, {'item_id': self.cable.id, 'quantity': 1})],
+        })
+        loan.with_user(self.user_borrower).action_cancel()
+        self.assertEqual(loan.state, 'cancelled')
+        loan.with_user(self.user_borrower).action_reset_draft()
+        self.assertEqual(loan.state, 'draft')
+
+    def test_20_security_hardening(self):
+        """Kiểm tra phân quyền RPC, escape HTML và chặn NaN trong webhook."""
+        self.branch.write({
+            'bank_bin': 'MB',
+            'bank_account_no': '0123456789',
+            'bank_account_name': '<script>alert(1)</script>',
+        })
+        self.assertNotIn('<script>alert(1)</script>', self.branch.preview_qr_html)
+        self.assertIn('&lt;script&gt;alert(1)&lt;/script&gt;', self.branch.preview_qr_html)
+
+        inc = self.env['equipment.incident'].create({
+            'item_id': self.laptop.id,
+            'responsible_user_id': self.user_borrower.id,
+            'incident_type': 'damage',
+            'severity': 'high',
+            'estimated_cost': 100000,
+            'description': 'Test bảo mật',
+        })
+        self.assertNotIn('<script>alert(1)</script>', inc.payment_qr_html)
+        self.assertFalse(inc._process_webhook_payment(float('nan')))
+
+        with self.assertRaises(AccessError):
+            inc.with_user(self.user_borrower).action_simulate_webhook_payment()
+
+        with self.assertRaises(AccessError):
+            self.laptop.with_user(self.user_manager).action_set_retired()

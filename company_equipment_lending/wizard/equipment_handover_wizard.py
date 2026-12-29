@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
+from odoo.tools import html_escape
 
 
 class EquipmentHandoverWizard(models.TransientModel):
@@ -125,12 +126,12 @@ class EquipmentHandoverWizard(models.TransientModel):
 
         # 6.7. Ghi nhật ký bàn giao lên Chatter của phiếu mượn và đóng popup
         msg = _('Đã bàn giao thiết bị cho %s vào lúc %s.') % (
-            loan.borrower_id.name, self.handover_date
+            html_escape(loan.borrower_id.name), self.handover_date
         )
         if self.is_early_handover:
             msg += '<br/>' + _('<em>(Đã xác nhận bàn giao sớm trước ngày mượn dự kiến %s)</em>') % loan.date_from
         if self.note:
-            msg += '<br/>' + _('Ghi chú: %s') % self.note
+            msg += '<br/>' + _('Ghi chú: %s') % html_escape(self.note)
         loan.message_post(body=msg)
         return {'type': 'ir.actions.act_window_close'}
 
