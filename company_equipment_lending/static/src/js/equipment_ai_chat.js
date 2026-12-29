@@ -128,11 +128,29 @@ export class EquipmentAiChatSystray extends Component {
         if (draft.branch_id) {
             ctx.default_branch_id = draft.branch_id;
         }
+        const extraLines = [];
+        if (Array.isArray(draft.extra_items)) {
+            for (const entry of draft.extra_items) {
+                if (entry && entry.item_id) {
+                    extraLines.push([0, 0, {
+                        item_id: entry.item_id,
+                        quantity: Math.max(1, parseInt(entry.quantity || 1, 10) || 1),
+                    }]);
+                }
+            }
+        }
+        if (draft.item_id && !extraLines.some((cmd) => cmd[2].item_id === draft.item_id)) {
+            extraLines.push([0, 0, { item_id: draft.item_id, quantity: 1 }]);
+        }
+
         if (draft.kit_id) {
             ctx.default_kit_id = draft.kit_id;
             ctx.default_kit_qty = 1;
-        } else if (draft.item_id) {
-            ctx.default_line_ids = [[0, 0, { item_id: draft.item_id, quantity: 1 }]];
+            if (extraLines.length) {
+                ctx.default_extra_line_ids = extraLines;
+            }
+        } else if (extraLines.length) {
+            ctx.default_line_ids = extraLines;
         }
         if (draft.date_from) {
             ctx.default_date_from = draft.date_from;

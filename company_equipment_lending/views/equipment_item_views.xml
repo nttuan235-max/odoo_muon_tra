@@ -29,8 +29,11 @@
             <form string="Thiết bị nội bộ" class="o_eq_form">
                 <header>
                     <field name="has_overdue_loan" invisible="1"/>
-                    <button name="action_quick_borrow" string="Mượn nhanh" type="object" class="btn-primary" attrs="{'invisible': ['|', '|', ('state', 'in', ['maintenance', 'retired']), ('has_overdue_loan', '=', True), ('available_qty', '&lt;=', 0)]}"/>
-                    <button name="action_quick_borrow" string="Đặt lịch trước" type="object" class="btn-secondary" attrs="{'invisible': ['|', '|', ('state', 'in', ['maintenance', 'retired']), ('has_overdue_loan', '=', True), ('available_qty', '&gt;', 0)]}"/>
+                    <field name="allow_single_loan" invisible="1"/>
+                    <field name="kit_ids" invisible="1"/>
+                    <button name="action_quick_borrow" string="Mượn nhanh" type="object" class="btn-primary" attrs="{'invisible': ['|', '|', '|', ('state', 'in', ['maintenance', 'retired']), ('has_overdue_loan', '=', True), ('allow_single_loan', '=', False), ('available_qty', '&lt;=', 0)]}"/>
+                    <button name="action_quick_borrow" string="Đặt lịch trước" type="object" class="btn-secondary" attrs="{'invisible': ['|', '|', '|', ('state', 'in', ['maintenance', 'retired']), ('has_overdue_loan', '=', True), ('allow_single_loan', '=', False), ('available_qty', '&gt;', 0)]}"/>
+                    <button name="action_quick_borrow_kit" string="Mượn theo Bộ" type="object" class="btn-outline-primary" attrs="{'invisible': ['|', '|', ('state', 'in', ['maintenance', 'retired']), ('has_overdue_loan', '=', True), ('kit_ids', '=', False)]}"/>
                     <button name="action_set_available" string="Chuyển Sẵn sàng" type="object" class="btn-primary" attrs="{'invisible': [('state', 'not in', ['maintenance', 'retired'])]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
                     <button name="action_set_maintenance" string="Đưa vào bảo trì" type="object" attrs="{'invisible': [('state', 'in', ['maintenance', 'retired'])]}" groups="company_equipment_lending.group_equipment_branch_manager"/>
                     <button name="action_set_retired" string="Thanh lý" type="object" attrs="{'invisible': [('state', '=', 'retired')]}" groups="company_equipment_lending.group_equipment_admin"/>
@@ -52,6 +55,9 @@
                             </button>
                             <button name="action_view_incidents" type="object" class="oe_stat_button" icon="fa-exclamation-triangle" attrs="{'invisible': [('incident_count', '=', 0)]}">
                                 <field name="incident_count" widget="statinfo" string="Sự cố"/>
+                            </button>
+                            <button name="action_view_kits" type="object" class="oe_stat_button" icon="fa-cubes" attrs="{'invisible': [('kit_count', '=', 0)]}">
+                                <field name="kit_count" widget="statinfo" string="Bộ thiết bị"/>
                             </button>
                             <button name="action_open_3d_viewer" type="object" class="oe_stat_button" icon="fa-cube" attrs="{'invisible': [('has_model_3d', '=', False)]}">
                                 <div class="o_stat_info">
@@ -210,6 +216,8 @@
                 <field name="state"/>
                 <field name="image_1920"/>
                 <field name="allow_single_loan"/>
+                <field name="kit_ids"/>
+                <field name="kit_count"/>
                 <templates>
                     <t t-name="kanban-box">
                         <div t-attf-class="oe_kanban_global_click o_eq_kanban_card o_eq_status_#{record.date_status.raw_value}">
@@ -247,6 +255,9 @@
                                 <span class="o_eq_chip o_eq_chip_category">
                                     <i class="fa fa-tag" title="Loại thiết bị"/> <field name="category_id"/>
                                 </span>
+                                <span t-if="record.kit_count.raw_value &gt; 0" class="o_eq_chip o_eq_chip_info text-nowrap">
+                                    <i class="fa fa-cubes" title="Số bộ thiết bị"/> Nằm trong <t t-esc="record.kit_count.raw_value"/> bộ
+                                </span>
                                 <span t-if="!record.allow_single_loan.raw_value" class="o_eq_chip o_eq_chip_info text-nowrap">
                                     <i class="fa fa-cubes" title="Combo"/> Chỉ mượn theo bộ
                                 </span>
@@ -269,14 +280,19 @@
                                         <i class="fa fa-lock" title="Khóa đặt trước"/> Chờ thu hồi
                                     </span>
                                 </div>
-                                <div t-elif="record.date_available_qty.raw_value &gt; 0 and record.state.raw_value != 'maintenance' and record.state.raw_value != 'retired'">
-                                    <button name="action_quick_borrow" type="object" class="btn btn-primary o_eq_quick_btn">
+                                <div t-elif="record.state.raw_value != 'maintenance' and record.state.raw_value != 'retired'" class="d-flex flex-wrap gap-1 justify-content-end">
+                                    <button t-if="record.allow_single_loan.raw_value and record.date_available_qty.raw_value &gt; 0"
+                                            name="action_quick_borrow" type="object" class="btn btn-primary o_eq_quick_btn">
                                         <i class="fa fa-plus" title="Mượn nhanh"/> Mượn nhanh
                                     </button>
-                                </div>
-                                <div t-elif="record.date_available_qty.raw_value &lt;= 0 and record.state.raw_value != 'maintenance' and record.state.raw_value != 'retired'">
-                                    <button name="action_quick_borrow" type="object" class="btn btn-outline-primary o_eq_quick_btn">
+                                    <button t-elif="record.allow_single_loan.raw_value and record.date_available_qty.raw_value &lt;= 0"
+                                            name="action_quick_borrow" type="object" class="btn btn-outline-primary o_eq_quick_btn">
                                         <i class="fa fa-calendar-plus-o" title="Đặt lịch trước"/> Đặt lịch trước
+                                    </button>
+                                    <button t-if="record.kit_ids.raw_value.length"
+                                            name="action_quick_borrow_kit" type="object"
+                                            t-attf-class="btn o_eq_quick_btn #{record.allow_single_loan.raw_value ? 'btn-outline-secondary' : 'btn-primary'}">
+                                        <i class="fa fa-cubes" title="Mượn theo Bộ"/> Mượn theo Bộ
                                     </button>
                                 </div>
                             </div>
@@ -306,6 +322,9 @@
                 <separator/>
                 <filter name="filter_serial" string="Theo Serial" domain="[('tracking_mode', '=', 'serial')]"/>
                 <filter name="filter_quantity" string="Theo số lượng" domain="[('tracking_mode', '=', 'quantity')]"/>
+                <separator/>
+                <filter name="filter_in_kit" string="Thuộc Bộ (Combo)" domain="[('kit_ids', '!=', False)]"/>
+                <filter name="filter_combo_only" string="Chỉ mượn theo bộ" domain="[('allow_single_loan', '=', False)]"/>
                 <group expand="0" string="Nhóm theo">
                     <filter name="group_branch" string="Chi nhánh" context="{'group_by': 'branch_id'}"/>
                     <filter name="group_category" string="Loại thiết bị" context="{'group_by': 'category_id'}"/>
@@ -314,6 +333,7 @@
                 <searchpanel>
                     <field name="branch_id" icon="fa-building" enable_counters="1"/>
                     <field name="category_id" icon="fa-tags" enable_counters="1"/>
+                    <field name="kit_ids" string="Bộ thiết bị (Combo)" icon="fa-cubes" select="multi" enable_counters="1"/>
                     <field name="state" icon="fa-circle" enable_counters="1"/>
                 </searchpanel>
             </search>

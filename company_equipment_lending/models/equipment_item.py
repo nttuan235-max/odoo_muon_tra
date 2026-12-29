@@ -160,6 +160,17 @@ class EquipmentItem(models.Model):
         'item_id',
         string='Thuộc bộ thiết bị',
     )
+    kit_ids = fields.Many2many(
+        'equipment.kit',
+        string='Bộ thiết bị (Combo)',
+        compute='_compute_kit_ids',
+        store=True,
+    )
+    kit_count = fields.Integer(
+        string='Số bộ (Combo)',
+        compute='_compute_kit_ids',
+        store=True,
+    )
     image_1920 = fields.Image(string='Ảnh thiết bị', max_width=1920, max_height=1920)
     model_3d = fields.Binary(string='File mô hình 3D (.glb)', attachment=True)
     model_3d_filename = fields.Char(string='Tên file 3D')
@@ -174,6 +185,13 @@ class EquipmentItem(models.Model):
         ('code_uniq', 'unique(code)', 'Mã tài sản phải là duy nhất!'),
         ('total_qty_non_negative', 'CHECK(total_qty >= 0)', 'Tổng số lượng phải lớn hơn hoặc bằng 0!'),
     ]
+
+    @api.depends('kit_line_ids.kit_id')
+    def _compute_kit_ids(self):
+        for item in self:
+            kits = item.kit_line_ids.mapped('kit_id')
+            item.kit_ids = kits
+            item.kit_count = len(kits)
 
     # 2. Tự động nạp thông số kỹ thuật mẫu khi chọn/đồng bộ Loại thiết bị
     @api.onchange('category_id')
@@ -511,6 +529,36 @@ class EquipmentItem(models.Model):
                 'default_date_to': start_date + timedelta(days=3),
                 'default_line_ids': [(0, 0, {'item_id': self.id, 'quantity': 1})],
             },
+        }
+
+    def action_quick_borrow_kit(self):
+        """Mở nhanh form tạo Phiếu mượn theo Bộ (Combo Kit) chứa thiết bị này."""
+        self.ensure_one()
+        if self.state in ('maintenance', 'retired'):
+            raise UserError(_('Thiết bị "%s" đang ở trạng thái Bảo trì hoặc Thanh lý, không thể đặt mượn!') % self.display_name)
+        if self.has_overdue_loan:
+            raise UserError(_('Thiết bị "%s" đang có phiếu quá hạn chưa trả, tạm khóa đặt lịch trước cho đến khi thu hồi xong!') % self.display_name)
+        kits = self.kit_line_ids.mapped('kit_id').filtered('active')
+        if not kits:
+            raise UserError(_('Thiết bị "%s" chưa được gắn vào Bộ thiết bị (Combo Kit) nào đang hoạt động.') % self.display_name)
+        if len(kits) == 1:
+            return kits[0].action_quick_borrow_kit()
+        return {
+            'name': _('Chọn Bộ thiết bị (Combo) chứa: %s') % self.display_name,
+            'type': 'ir.actions.act_window',
+            'res_model': 'equipment.kit',
+            'view_mode': 'kanban,tree,form',
+            'domain': [('id', 'in', kits.ids)],
+        }
+
+    def action_view_kits(self):
+        self.ensure_one()
+        return {
+            'name': _('Các Bộ thiết bị (Combo) chứa: %s') % self.display_name,
+            'type': 'ir.actions.act_window',
+            'res_model': 'equipment.kit',
+            'view_mode': 'kanban,tree,form',
+            'domain': [('id', 'in', self.kit_ids.ids)],
         }
 
     def action_view_loans(self):

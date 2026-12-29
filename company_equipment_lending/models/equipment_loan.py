@@ -187,6 +187,30 @@ class EquipmentLoan(models.Model):
                     })
                     for kl in kit.line_ids if kl.item_id
                 ]
+        extra_cmds = self.env.context.get('default_extra_line_ids')
+        if extra_cmds:
+            existing_lines = list(res.get('line_ids') or [])
+            existing_item_ids = {
+                cmd[2].get('item_id')
+                for cmd in existing_lines
+                if isinstance(cmd, (list, tuple)) and len(cmd) >= 3 and isinstance(cmd[2], dict)
+            }
+            for cmd in extra_cmds:
+                if (
+                    isinstance(cmd, (list, tuple))
+                    and len(cmd) >= 3
+                    and cmd[0] == 0
+                    and isinstance(cmd[2], dict)
+                    and cmd[2].get('item_id')
+                    and cmd[2].get('item_id') not in existing_item_ids
+                ):
+                    existing_lines.append((0, 0, {
+                        'item_id': cmd[2]['item_id'],
+                        'quantity': max(1, int(cmd[2].get('quantity') or 1)),
+                    }))
+                    existing_item_ids.add(cmd[2]['item_id'])
+            if existing_lines:
+                res['line_ids'] = existing_lines
         return res
 
     @api.model_create_multi
