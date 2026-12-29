@@ -145,12 +145,61 @@ class EquipmentLoan(models.Model):
         compute='_compute_is_late',
         store=True,
     )
+    kit_id = fields.Many2one(
+        'equipment.kit',
+        string='Mượn theo Bộ (Combo)',
+        tracking=True,
+        help='Chọn bộ thiết bị để tự động bung toàn bộ thiết bị thành phần vào phiếu mượn.',
+    )
+    kit_qty = fields.Integer(
+        string='Số lượng bộ',
+        default=1,
+        help='Số lượng bộ muốn mượn (chỉ > 1 nếu tất cả món trong bộ theo dõi theo số lượng).',
+    )
+    kit_missing_warning = fields.Char(
+        string='Cảnh báo thiếu món trong bộ',
+        compute='_compute_kit_missing_warning',
+    )
+
+    @api.model
+    def default_get(self, fields_list):
+        res = super().default_get(fields_list)
+        kit_id = res.get('kit_id') or self.env.context.get('default_kit_id')
+        if kit_id and not res.get('line_ids'):
+            kit = self.env['equipment.kit'].browse(kit_id)
+            if kit.exists():
+                if not res.get('branch_id'):
+                    res['branch_id'] = kit.branch_id.id
+                qty_mult = max(1, res.get('kit_qty') or 1)
+                res['line_ids'] = [
+                    (0, 0, {
+                        'item_id': kl.item_id.id,
+                        'quantity': (kl.quantity or 1) * qty_mult,
+                        'kit_id': kit.id,
+                    })
+                    for kl in kit.line_ids if kl.item_id
+                ]
+        return res
 
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
             if vals.get('name', _('New')) == _('New'):
                 vals['name'] = self.env['ir.sequence'].next_by_code('equipment.loan') or _('New')
+            if vals.get('kit_id') and not vals.get('line_ids'):
+                kit = self.env['equipment.kit'].browse(vals['kit_id'])
+                if kit.exists():
+                    if not vals.get('branch_id'):
+                        vals['branch_id'] = kit.branch_id.id
+                    qty_mult = max(1, vals.get('kit_qty') or 1)
+                    vals['line_ids'] = [
+                        (0, 0, {
+                            'item_id': kl.item_id.id,
+                            'quantity': (kl.quantity or 1) * qty_mult,
+                            'kit_id': kit.id,
+                        })
+                        for kl in kit.line_ids if kl.item_id
+                    ]
         return super().create(vals_list)
 
     def write(self, vals):
@@ -336,6 +385,12 @@ class EquipmentLoan(models.Model):
                     _('Thiết bị "%s" thuộc chi nhánh "%s", không khớp với chi nhánh "%s" của phiếu mượn!')
                     % (item.display_name, item.branch_id.name, self.branch_id.name)
                 )
+            if not line.kit_id and not item.allow_single_loan:
+                kit_names = ', '.join(item.kit_line_ids.mapped('kit_id.name')) or _('Bộ thiết bị (Combo)')
+                raise ValidationError(
+                    _('Thiết bị "%s" chỉ được phép mượn theo Bộ thiết bị (%s), không cho phép mượn lẻ!')
+                    % (item.display_name, kit_names)
+                )
             if item.state in ('maintenance', 'retired'):
                 raise ValidationError(
                     _('Thiết bị "%s" hiện đang ở trạng thái %s, không thể mượn!')
@@ -439,6 +494,115 @@ class EquipmentLoan(models.Model):
                     % (loan.borrower_id.name, len(unpaid), bill_list, f'{total_rem:,.0f}')
                 )
 
+    @api.onchange('kit_id', 'kit_qty')
+    def _onchange_kit_id(self):
+        if self.state != 'draft':
+            return
+        if not self.kit_id:
+            kit_lines = self.line_ids.filtered(lambda l: l.kit_id)
+            if kit_lines:
+                self.line_ids = [(2, l.id) if l.id else (3, l.id) for l in kit_lines]
+            return
+
+        if not self.branch_id or not self.line_ids.filtered(lambda l: not l.kit_id):
+            self.branch_id = self.kit_id.branch_id
+
+        qty_mult = max(1, self.kit_qty or 1)
+        if qty_mult > 1 and any(kl.item_id.tracking_mode == 'serial' for kl in self.kit_id.line_ids):
+            self.kit_qty = 1
+            qty_mult = 1
+
+        kept_non_kit = self.line_ids.filtered(lambda l: not l.kit_id and l.item_id)
+        kept_by_item = {l.item_id.id: l for l in kept_non_kit}
+
+        commands = []
+        for l in self.line_ids.filtered(lambda l: l.kit_id):
+            commands.append((2, l.id) if l.id else (3, l.id))
+
+        for kline in self.kit_id.line_ids:
+            if not kline.item_id:
+                continue
+            req_qty = (kline.quantity or 1) * qty_mult
+            existing = kept_by_item.get(kline.item_id.id)
+            if existing:
+                existing.kit_id = self.kit_id.id
+                if existing.quantity < req_qty:
+                    existing.quantity = req_qty
+            else:
+                commands.append((0, 0, {
+                    'item_id': kline.item_id.id,
+                    'quantity': req_qty,
+                    'kit_id': self.kit_id.id,
+                }))
+        if commands:
+            self.line_ids = commands
+
+    def _get_kit_missing_reasons(self, kit):
+        self.ensure_one()
+        if not kit or not kit.line_ids:
+            return [_('Bộ "%s" chưa có thiết bị thành phần') % (kit.name if kit else '')]
+        eff_from = self.effective_date_from or self.date_from
+        eff_to = self.effective_date_to or self.date_to
+        qty_mult = max(1, self.kit_qty or 1)
+        reasons = []
+        for kline in kit.line_ids:
+            item = kline.item_id
+            if not item:
+                continue
+            req_qty = (kline.quantity or 1) * qty_mult
+            if item.state in ('maintenance', 'retired'):
+                label = dict(item._fields['state'].selection).get(item.state, item.state)
+                reasons.append(f'{item.name} ({label})')
+            elif item.has_overdue_loan:
+                reasons.append(_('%s (đang có phiếu quá hạn)') % item.name)
+            elif eff_from and eff_to:
+                avail = item.get_available_qty_for_period(eff_from, eff_to, exclude_loan_id=self.id or None)
+                if avail < req_qty:
+                    reasons.append(_('%s (còn %s, cần %s)') % (item.name, avail, req_qty))
+        return reasons
+
+    @api.depends(
+        'kit_id', 'kit_qty', 'date_from', 'date_to', 'effective_date_from', 'effective_date_to',
+        'kit_id.line_ids.item_id.state', 'kit_id.line_ids.item_id.has_overdue_loan',
+    )
+    def _compute_kit_missing_warning(self):
+        for loan in self:
+            if not loan.kit_id:
+                loan.kit_missing_warning = False
+                continue
+            reasons = loan._get_kit_missing_reasons(loan.kit_id)
+            loan.kit_missing_warning = ', '.join(reasons) if reasons else False
+
+    def _check_kit_integrity(self):
+        for loan in self:
+            kits = loan.kit_id | loan.line_ids.mapped('kit_id')
+            if not kits:
+                continue
+            qty_mult = max(1, loan.kit_qty or 1)
+            line_qty_map = {}
+            for line in loan.line_ids:
+                line_qty_map[line.item_id.id] = line_qty_map.get(line.item_id.id, 0) + (line.quantity or 0)
+
+            for kit in kits:
+                if not kit.line_ids:
+                    raise ValidationError(_('Bộ thiết bị "%s" chưa có thiết bị thành phần!') % kit.name)
+                missing_in_lines = []
+                for kline in kit.line_ids:
+                    req_qty = (kline.quantity or 1) * qty_mult
+                    if line_qty_map.get(kline.item_id.id, 0) < req_qty:
+                        missing_in_lines.append(_('%s (cần %s)') % (kline.item_id.name, req_qty))
+                if missing_in_lines:
+                    raise ValidationError(
+                        _('Phiếu mượn theo bộ "%s" đang thiếu thành phần bắt buộc: %s. Vui lòng giữ nguyên đủ các món trong bộ!')
+                        % (kit.name, ', '.join(missing_in_lines))
+                    )
+                reasons = loan._get_kit_missing_reasons(kit)
+                if reasons:
+                    raise ValidationError(
+                        _('Không thể xuất trọn bộ "%s" vì có thành phần chưa sẵn sàng: %s.')
+                        % (kit.name, ', '.join(reasons))
+                    )
+
     def action_submit(self):
         self.check_access_rights('write')
         self.check_access_rule('write')
@@ -446,6 +610,7 @@ class EquipmentLoan(models.Model):
             if loan.state != 'draft':
                 raise UserError(_('Chỉ có thể gửi duyệt phiếu ở trạng thái Nháp.'))
             loan._check_borrower_unpaid_bills()
+            loan._check_kit_integrity()
             loan._check_lines_availability()
             loan.sudo().write({'state': 'submitted'})
             for manager in loan.branch_id.manager_ids:
@@ -480,6 +645,7 @@ class EquipmentLoan(models.Model):
             if loan.state != 'submitted':
                 raise UserError(_('Chỉ có thể duyệt phiếu ở trạng thái Chờ duyệt.'))
             loan._check_borrower_unpaid_bills()
+            loan._check_kit_integrity()
             loan._check_lines_availability()
             loan.write({'state': 'approved'})
             loan.activity_feedback(['mail.mail_activity_data_todo'])
@@ -526,6 +692,7 @@ class EquipmentLoan(models.Model):
         if self.state != 'approved':
             raise UserError(_('Chỉ có thể bàn giao cho phiếu đã được duyệt!'))
         self._check_borrower_unpaid_bills()
+        self._check_kit_integrity()
         self._check_lines_availability()
         return {
             'name': _('Bàn giao thiết bị'),
@@ -787,6 +954,7 @@ class EquipmentLoanLine(models.Model):
     ]
 
     loan_id = fields.Many2one('equipment.loan', string='Phiếu mượn', required=True, ondelete='cascade')
+    kit_id = fields.Many2one('equipment.kit', string='Thuộc bộ', readonly=True)
     item_id = fields.Many2one('equipment.item', string='Thiết bị', required=True)
     category_id = fields.Many2one(
         related='item_id.category_id',

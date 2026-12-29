@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_equipment_kit_tree" model="ir.ui.view">
+        <field name="name">equipment.kit.tree</field>
+        <field name="model">equipment.kit</field>
+        <field name="arch" type="xml">
+            <tree string="Bộ thiết bị (Combo)" class="o_eq_report_box" decoration-success="is_complete_available" decoration-warning="not is_complete_available">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="branch_id"/>
+                <field name="line_count"/>
+                <field name="is_complete_available" string="Đủ bộ sẵn sàng"/>
+                <field name="missing_summary" optional="show"/>
+                <field name="active" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_equipment_kit_kanban" model="ir.ui.view">
+        <field name="name">equipment.kit.kanban</field>
+        <field name="model">equipment.kit</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_mobile" sample="1">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="branch_id"/>
+                <field name="line_count"/>
+                <field name="is_complete_available"/>
+                <field name="missing_summary"/>
+                <field name="image_1920"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <div t-attf-class="oe_kanban_global_click o_eq_kanban_card #{record.is_complete_available.raw_value ? 'o_eq_status_available' : 'o_eq_status_booked'}">
+                            <div class="o_eq_card_header">
+                                <div class="d-flex align-items-center gap-2">
+                                    <img t-if="record.image_1920.raw_value"
+                                         t-att-src="kanban_image('equipment.kit', 'image_1920', record.id.raw_value)"
+                                         alt="Bộ thiết bị"
+                                         class="o_eq_kanban_thumb"/>
+                                    <div>
+                                        <div class="o_eq_card_title">
+                                            <field name="name"/>
+                                        </div>
+                                        <div class="o_eq_card_code">
+                                            <field name="code"/> · <field name="line_count"/> món
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex-shrink-0">
+                                    <span t-if="record.is_complete_available.raw_value" class="o_eq_chip o_eq_chip_success text-nowrap">Đủ bộ sẵn sàng</span>
+                                    <span t-else="" class="o_eq_chip o_eq_chip_danger text-nowrap">Thiếu / Bảo trì</span>
+                                </div>
+                            </div>
+
+                            <div class="o_eq_card_meta">
+                                <span class="o_eq_chip o_eq_chip_branch">
+                                    <i class="fa fa-building-o" title="Chi nhánh"/> <field name="branch_id"/>
+                                </span>
+                            </div>
+
+                            <div t-if="record.missing_summary.raw_value" class="mt-2 small text-danger">
+                                <i class="fa fa-exclamation-circle" title="Thiếu món"/> <field name="missing_summary"/>
+                            </div>
+
+                            <div class="o_eq_card_footer">
+                                <span class="small text-muted">Mượn trọn bộ</span>
+                                <button name="action_quick_borrow_kit" type="object" class="btn btn-primary o_eq_quick_btn">
+                                    <i class="fa fa-plus" title="Mượn bộ này"/> Mượn bộ này
+                                </button>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_equipment_kit_form" model="ir.ui.view">
+        <field name="name">equipment.kit.form</field>
+        <field name="model">equipment.kit</field>
+        <field name="arch" type="xml">
+            <form string="Bộ thiết bị (Combo)" class="o_eq_form">
+                <header>
+                    <button name="action_quick_borrow_kit" string="Mượn bộ này" type="object" class="btn-primary"/>
+                </header>
+                <div class="alert alert-warning o_eq_alert_banner text-center" role="alert" attrs="{'invisible': [('is_complete_available', '=', True)]}">
+                    <i class="fa fa-exclamation-triangle me-1" title="Thiếu món"/>
+                    <strong>Bộ chưa đủ điều kiện xuất ngay:&#160;</strong>
+                    <field name="missing_summary" class="oe_inline"/>
+                </div>
+                <sheet>
+                    <div class="o_eq_section_card mb-3">
+                        <field name="image_1920" widget="image" class="oe_avatar o_eq_item_avatar" options="{'preview_image': 'image_1920'}"/>
+                        <div class="oe_title">
+                            <label for="name" string="Tên bộ thiết bị"/>
+                            <h1>
+                                <field name="name" placeholder="VD: Bộ Livestream Studio"/>
+                            </h1>
+                            <h4 class="text-muted">
+                                <field name="code" readonly="1"/>
+                            </h4>
+                        </div>
+                    </div>
+
+                    <div class="o_eq_section_card mb-3">
+                        <group>
+                            <group>
+                                <field name="branch_id"/>
+                                <field name="is_complete_available"/>
+                                <field name="active"/>
+                            </group>
+                            <group>
+                                <field name="note" placeholder="Ghi chú hướng dẫn sử dụng hoặc phụ kiện đi kèm..."/>
+                            </group>
+                        </group>
+                    </div>
+
+                    <div class="o_eq_section_card">
+                        <div class="o_eq_section_title">
+                            <i class="fa fa-cubes text-primary" title="Thành phần"/> Thiết bị thành phần trong bộ
+                        </div>
+                        <field name="line_ids">
+                            <tree editable="bottom">
+                                <field name="sequence" widget="handle"/>
+                                <field name="item_id" domain="[('branch_id', '=', parent.branch_id)]" options="{'no_create': True}"/>
+                                <field name="tracking_mode" optional="hide"/>
+                                <field name="item_state" widget="badge" decoration-success="item_state == 'available'" decoration-warning="item_state == 'borrowed'" decoration-danger="item_state == 'maintenance'"/>
+                                <field name="available_qty"/>
+                                <field name="quantity" attrs="{'readonly': [('tracking_mode', '=', 'serial')]}"/>
+                                <field name="allow_single_loan" widget="boolean_toggle" groups="company_equipment_lending.group_equipment_branch_manager"/>
+                            </tree>
+                        </field>
+                    </div>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_equipment_kit_search" model="ir.ui.view">
+        <field name="name">equipment.kit.search</field>
+        <field name="model">equipment.kit</field>
+        <field name="arch" type="xml">
+            <search string="Tìm bộ thiết bị">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="branch_id"/>
+                <field name="line_ids"/>
+                <searchpanel>
+                    <field name="branch_id" icon="fa-building" enable_counters="1"/>
+                </searchpanel>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_equipment_kit" model="ir.actions.act_window">
+        <field name="name">Bộ thiết bị (Combo)</field>
+        <field name="res_model">equipment.kit</field>
+        <field name="view_mode">kanban,tree,form</field>
+        <field name="search_view_id" ref="view_equipment_kit_search"/>
+    </record>
+</odoo>

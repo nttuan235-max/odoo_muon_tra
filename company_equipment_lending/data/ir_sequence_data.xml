@@ -27,5 +27,14 @@
             <field name="padding">4</field>
             <field name="company_id" eval="False"/>
         </record>
+
+        <!-- Sequence mã bộ thiết bị (Combo Kit) -->
+        <record id="seq_equipment_kit" model="ir.sequence">
+            <field name="name">Equipment Kit Code</field>
+            <field name="code">equipment.kit</field>
+            <field name="prefix">KIT/%(year)s/</field>
+            <field name="padding">4</field>
+            <field name="company_id" eval="False"/>
+        </record>
     </data>
 </odoo>

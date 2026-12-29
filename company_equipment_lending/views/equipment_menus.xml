@@ -17,6 +17,12 @@
               action="action_equipment_item"
               sequence="20"/>
 
+    <menuitem id="menu_equipment_kits"
+              name="Bộ thiết bị (Combo)"
+              parent="menu_equipment_lending_root"
+              action="action_equipment_kit"
+              sequence="21"/>
+
     <menuitem id="menu_equipment_booking_calendar"
               name="Lịch đặt thiết bị"
               parent="menu_equipment_lending_root"

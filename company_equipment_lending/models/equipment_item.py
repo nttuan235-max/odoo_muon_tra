@@ -148,6 +148,17 @@ class EquipmentItem(models.Model):
         tracking=True,
     )
     last_condition_photo = fields.Image(string='Ảnh tình trạng gần nhất', max_width=1024, max_height=1024)
+    allow_single_loan = fields.Boolean(
+        string='Cho phép mượn lẻ',
+        default=True,
+        tracking=True,
+        help='Nếu tắt, nhân viên chỉ có thể mượn thiết bị này thông qua Bộ thiết bị (Combo Kit).',
+    )
+    kit_line_ids = fields.One2many(
+        'equipment.kit.line',
+        'item_id',
+        string='Thuộc bộ thiết bị',
+    )
     image_1920 = fields.Image(string='Ảnh thiết bị', max_width=1920, max_height=1920)
     model_3d = fields.Binary(string='File mô hình 3D (.glb)', attachment=True)
     model_3d_filename = fields.Char(string='Tên file 3D')
@@ -451,6 +462,12 @@ class EquipmentItem(models.Model):
             raise UserError(_('Thiết bị "%s" đang ở trạng thái Bảo trì hoặc Thanh lý, không thể đặt mượn!') % self.display_name)
         if self.has_overdue_loan:
             raise UserError(_('Thiết bị "%s" đang có phiếu quá hạn chưa trả, tạm khóa đặt lịch trước cho đến khi thu hồi xong!') % self.display_name)
+        if not self.allow_single_loan:
+            kit_names = ', '.join(self.kit_line_ids.mapped('kit_id.name')) or _('Bộ thiết bị (Combo)')
+            raise UserError(
+                _('Thiết bị "%s" hiện chỉ cho phép mượn theo Bộ (%s), không hỗ trợ mượn lẻ!')
+                % (self.display_name, kit_names)
+            )
 
         today = fields.Date.context_today(self)
         check_date_str = self.env.context.get('check_date')

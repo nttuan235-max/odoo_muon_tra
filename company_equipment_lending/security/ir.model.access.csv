@@ -32,3 +32,9 @@ access_equipment_category_spec_line_admin,equipment.category.spec.line.admin,mod
 access_equipment_item_spec_value_user,equipment.item.spec.value.user,model_equipment_item_spec_value,group_equipment_user,1,0,0,0
 access_equipment_item_spec_value_manager,equipment.item.spec.value.manager,model_equipment_item_spec_value,group_equipment_branch_manager,1,1,1,1
 access_equipment_item_spec_value_admin,equipment.item.spec.value.admin,model_equipment_item_spec_value,group_equipment_admin,1,1,1,1
+access_equipment_kit_user,equipment.kit.user,model_equipment_kit,group_equipment_user,1,0,0,0
+access_equipment_kit_manager,equipment.kit.manager,model_equipment_kit,group_equipment_branch_manager,1,1,1,0
+access_equipment_kit_admin,equipment.kit.admin,model_equipment_kit,group_equipment_admin,1,1,1,1
+access_equipment_kit_line_user,equipment.kit.line.user,model_equipment_kit_line,group_equipment_user,1,0,0,0
+access_equipment_kit_line_manager,equipment.kit.line.manager,model_equipment_kit_line,group_equipment_branch_manager,1,1,1,0
+access_equipment_kit_line_admin,equipment.kit.line.admin,model_equipment_kit_line,group_equipment_admin,1,1,1,1

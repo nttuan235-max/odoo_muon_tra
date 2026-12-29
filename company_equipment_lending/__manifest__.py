@@ -30,6 +30,7 @@ Giải pháp quản lý mượn/trả thiết bị nội bộ dùng chung tại 
         'views/equipment_branch_views.xml',
         'views/equipment_category_views.xml',
         'views/equipment_item_views.xml',
+        'views/equipment_kit_views.xml',
         'views/equipment_booking_calendar_views.xml',
         'views/equipment_loan_views.xml',
         'views/equipment_incident_views.xml',

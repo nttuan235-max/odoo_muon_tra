@@ -107,6 +107,11 @@
                     <field name="unpaid_bills_summary" class="oe_inline"/>.
                     Vui lòng hoàn tất tại mục <strong>Thanh toán</strong> trước khi mượn tiếp!
                 </div>
+                <div class="alert alert-warning o_eq_alert_banner text-center" role="alert" attrs="{'invisible': [('kit_missing_warning', '=', False)]}">
+                    <i class="fa fa-cubes me-1" title="Cảnh báo bộ thiết bị"/>
+                    <strong>Bộ thiết bị đang chọn chưa đủ món sẵn sàng:&#160;</strong>
+                    <field name="kit_missing_warning" class="oe_inline"/>.
+                </div>
                 <sheet>
                     <div class="o_eq_section_card mb-3 position-relative">
                         <widget name="web_ribbon" title="Quá hạn" bg_color="bg-danger" attrs="{'invisible': [('state', '!=', 'overdue')]}"/>
@@ -138,6 +143,8 @@
                                     <field name="borrower_id" widget="many2one_avatar_user" attrs="{'readonly': ['|', ('state', '!=', 'draft'), ('can_change_borrower', '=', False)]}" force_save="1"/>
                                     <field name="borrower_branch_id" attrs="{'invisible': [('borrower_branch_id', '=', False)]}"/>
                                     <field name="branch_id" attrs="{'readonly': ['|', ('state', '!=', 'draft'), ('line_ids', '!=', [])]}" force_save="1"/>
+                                    <field name="kit_id" domain="[('branch_id', '=?', branch_id)]" attrs="{'readonly': [('state', '!=', 'draft')]}" options="{'no_create': True}"/>
+                                    <field name="kit_qty" attrs="{'invisible': [('kit_id', '=', False)], 'readonly': [('state', '!=', 'draft')]}"/>
                                     <field name="inter_branch_fee" attrs="{'invisible': [('is_inter_branch', '=', False)]}"/>
                                     <field name="purpose" placeholder="VD: Phục vụ họp khách hàng / đi công tác..." attrs="{'readonly': [('state', 'not in', ['draft', 'submitted'])]}"/>
                                 </group>
@@ -168,6 +175,7 @@
                             <field name="line_ids" attrs="{'readonly': [('state', '!=', 'draft')]}">
                                 <tree editable="bottom">
                                     <field name="item_id" widget="equipment_loan_item_m2o" domain="[('branch_id', '=?', parent.branch_id), ('state', 'not in', ['maintenance', 'retired']), ('has_overdue_loan', '=', False)]" options="{'no_create': True}"/>
+                                    <field name="kit_id" optional="show"/>
                                     <field name="tracking_mode" optional="hide"/>
                                     <field name="available_qty" readonly="1"/>
                                     <field name="quantity" attrs="{'readonly': [('tracking_mode', '=', 'serial')]}"/>

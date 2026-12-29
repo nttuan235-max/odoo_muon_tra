@@ -84,6 +84,7 @@
                                     <field name="tracking_mode"/>
                                     <field name="serial_number" attrs="{'required': [('tracking_mode', '=', 'serial')], 'invisible': [('tracking_mode', '!=', 'serial')]}"/>
                                     <field name="branch_id"/>
+                                    <field name="allow_single_loan" widget="boolean_toggle" groups="company_equipment_lending.group_equipment_branch_manager"/>
                                     <field name="loss_penalty_amount"/>
                                     <field name="damage_penalty_amount"/>
                                     <field name="late_fee_per_day"/>
@@ -208,6 +209,7 @@
                 <field name="current_holder_id"/>
                 <field name="state"/>
                 <field name="image_1920"/>
+                <field name="allow_single_loan"/>
                 <templates>
                     <t t-name="kanban-box">
                         <div t-attf-class="oe_kanban_global_click o_eq_kanban_card o_eq_status_#{record.date_status.raw_value}">
@@ -244,6 +246,9 @@
                                 </span>
                                 <span class="o_eq_chip o_eq_chip_category">
                                     <i class="fa fa-tag" title="Loại thiết bị"/> <field name="category_id"/>
+                                </span>
+                                <span t-if="!record.allow_single_loan.raw_value" class="o_eq_chip o_eq_chip_info text-nowrap">
+                                    <i class="fa fa-cubes" title="Combo"/> Chỉ mượn theo bộ
                                 </span>
                             </div>
 

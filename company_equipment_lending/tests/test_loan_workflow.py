@@ -735,3 +735,61 @@ class TestLoanWorkflow(TransactionCase):
         loan_new.action_submit()
         loan_new.action_approve()
         self.assertEqual(loan_new.state, 'approved')
+
+    def test_17_combo_kit_borrow_and_restrictions(self):
+        """Kiểm tra mượn theo Bộ (Combo Kit), chặn mượn lẻ khi tắt allow_single_loan và chặn khi thiếu 1 món."""
+        mic = self.env['equipment.item'].create({
+            'name': 'Micro thu âm Kit Only',
+            'category_id': self.cat_serial.id,
+            'branch_id': self.branch.id,
+            'serial_number': 'SN-MIC-KIT-01',
+            'allow_single_loan': False,
+        })
+        kit = self.env['equipment.kit'].create({
+            'name': 'Bộ Livestream Test',
+            'branch_id': self.branch.id,
+            'line_ids': [
+                (0, 0, {'item_id': self.laptop.id, 'quantity': 1}),
+                (0, 0, {'item_id': mic.id, 'quantity': 1}),
+            ],
+        })
+        self.assertTrue(kit.is_complete_available)
+
+        # 1. Cố mượn lẻ món đã tắt allow_single_loan -> bị chặn
+        with self.assertRaises(UserError):
+            mic.action_quick_borrow()
+
+        today = fields.Date.today()
+        single_loan = self.env['equipment.loan'].create({
+            'borrower_id': self.user_borrower.id,
+            'branch_id': self.branch.id,
+            'date_from': today + timedelta(days=1),
+            'date_to': today + timedelta(days=2),
+            'line_ids': [(0, 0, {'item_id': mic.id, 'quantity': 1})],
+        })
+        with self.assertRaises(ValidationError):
+            single_loan.action_submit()
+
+        # 2. Mượn theo bộ -> tự bung 2 dòng, nhưng nếu 1 món đang bảo trì -> cảnh báo & chặn gửi duyệt
+        mic.action_set_maintenance()
+        self.assertFalse(kit.is_complete_available)
+        self.assertIn(mic.name, kit.missing_summary)
+
+        kit_loan = self.env['equipment.loan'].create({
+            'borrower_id': self.user_borrower.id,
+            'branch_id': self.branch.id,
+            'kit_id': kit.id,
+            'date_from': today + timedelta(days=4),
+            'date_to': today + timedelta(days=5),
+        })
+        self.assertEqual(len(kit_loan.line_ids), 2)
+        self.assertTrue(kit_loan.kit_missing_warning)
+        with self.assertRaises(ValidationError):
+            kit_loan.action_submit()
+
+        # 3. Đưa thiết bị về Sẵn sàng -> mượn trọn bộ thành công
+        mic.action_set_available()
+        self.assertFalse(kit_loan.kit_missing_warning)
+        kit_loan.action_submit()
+        kit_loan.action_approve()
+        self.assertEqual(kit_loan.state, 'approved')

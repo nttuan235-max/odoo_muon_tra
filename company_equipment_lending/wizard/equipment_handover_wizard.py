@@ -75,6 +75,7 @@ class EquipmentHandoverWizard(models.TransientModel):
             )
 
         loan._check_borrower_unpaid_bills()
+        loan._check_kit_integrity()
         loan._check_lines_availability()
 
         for wline in self.line_ids:

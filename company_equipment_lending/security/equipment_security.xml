@@ -196,5 +196,64 @@
             <field name="domain_force">[(1, '=', 1)]</field>
             <field name="groups" eval="[(4, ref('group_equipment_admin'))]"/>
         </record>
+
+        <!-- Bộ thiết bị (Combo Kit): Mọi người dùng được xem; Quản lý chỉ tạo/sửa bộ của chi nhánh mình -->
+        <record id="rule_equipment_kit_user_read" model="ir.rule">
+            <field name="name">Equipment Kit: User reads all</field>
+            <field name="model_id" ref="model_equipment_kit"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="rule_equipment_kit_branch_manager" model="ir.rule">
+            <field name="name">Equipment Kit: Branch manager manages own branches</field>
+            <field name="model_id" ref="model_equipment_kit"/>
+            <field name="domain_force">[('branch_id.manager_ids', 'in', [user.id])]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_branch_manager'))]"/>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="rule_equipment_kit_admin" model="ir.rule">
+            <field name="name">Equipment Kit: Admin full access</field>
+            <field name="model_id" ref="model_equipment_kit"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_admin'))]"/>
+        </record>
+
+        <record id="rule_equipment_kit_line_user_read" model="ir.rule">
+            <field name="name">Equipment Kit Line: User reads all</field>
+            <field name="model_id" ref="model_equipment_kit_line"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="rule_equipment_kit_line_branch_manager" model="ir.rule">
+            <field name="name">Equipment Kit Line: Branch manager manages own branches</field>
+            <field name="model_id" ref="model_equipment_kit_line"/>
+            <field name="domain_force">[('kit_id.branch_id.manager_ids', 'in', [user.id])]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_branch_manager'))]"/>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="rule_equipment_kit_line_admin" model="ir.rule">
+            <field name="name">Equipment Kit Line: Admin full access</field>
+            <field name="model_id" ref="model_equipment_kit_line"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_equipment_admin'))]"/>
+        </record>
     </data>
 </odoo>
